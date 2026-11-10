@@ -142,3 +142,36 @@
  .shell .top .v07-account{gap:5px}
  .shell .top .v07-account button{padding:7px 9px}
 }
+
+/* v0.9: responsive phone layout. Keep content inside viewport. */
+html,body,#app{max-width:100%;overflow-x:hidden}
+.shell,.v63-shell,.main,.content,.panel,.card{min-width:0}
+@media(max-width:900px){
+ .shell,.v63-shell{display:flex!important;flex-direction:column!important;width:100%!important;max-width:100vw!important}
+ .side{width:100%!important;max-width:100vw!important;flex:none!important;padding:8px 10px!important}
+ .brand{padding:4px 6px 9px!important;gap:9px}
+ .brand img{width:42px;height:42px;flex:none}
+ .brand strong{font-size:16px}
+ .nav{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important;width:100%!important;max-width:100%!important;gap:5px;padding-bottom:5px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+ .nav button{flex:0 0 auto!important;width:auto!important;min-width:max-content!important;padding:10px 12px!important;white-space:nowrap}
+ .main{width:100%!important;max-width:100vw!important;overflow-x:hidden}
+ .content{width:100%!important;max-width:100%!important;padding:16px 12px!important}
+ .top{width:100%!important;max-width:100%!important;min-height:54px!important;height:auto!important;padding:8px 12px!important;gap:7px!important;flex-wrap:wrap!important}
+ .top strong{font-size:15px!important}
+ .top .v07-account{margin-left:auto!important;flex:0 1 auto!important}
+ .v63-topnote{display:none!important}
+ .grid,.formgrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))!important}
+ .home-layout,.gallery-layout,.report-editor-layout{grid-template-columns:minmax(0,1fr)!important}
+ .card,.panel,.report-workspace,.report-editor,.report-preview-area{max-width:100%!important;min-width:0!important}
+ img,video{max-width:100%}
+}
+@media(max-width:540px){
+ .grid,.formgrid,.home-layout,.gallery-layout{grid-template-columns:minmax(0,1fr)!important}
+ .top .badge{padding:5px 8px}
+ .top .v07-account{gap:4px!important}
+ .top .v07-account span{display:none!important}
+ .top .v07-account button{padding:6px 8px!important}
+ .content{padding:14px 10px!important}
+ .v07-settings-dialog{width:100%!important}
+ .os08-tabs{flex-wrap:nowrap;overflow-x:auto}
+}
