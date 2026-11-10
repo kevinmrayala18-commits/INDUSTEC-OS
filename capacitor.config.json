@@ -1,0 +1,6 @@
+{
+  "appId": "pe.com.industecaj.industecos",
+  "appName": "INDUSTEC OS Beta",
+  "webDir": "www",
+  "server": { "androidScheme": "https" }
+}

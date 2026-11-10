@@ -1,0 +1,67 @@
+/* INDUSTEC OS v0.7 - usuarios locales demostrativos. NO seguridad de producción. */
+(function(){
+'use strict';
+const USER_KEY='industec_os_v07_users';
+const SESSION_KEY='industec_os_v07_session';
+const ROLE_PRESETS={
+ 'Administrador':['usuarios','programacion','asignar','registros','observaciones','historial','informes','aprobar','costos','respaldo'],
+ 'Supervisor':['asignar','registros','observaciones','historial','informes','revisar'],
+ 'Técnico':['registros','observaciones','historial','informes']
+};
+const labels={usuarios:'Administrar usuarios',programacion:'Crear programaciones',asignar:'Asignar trabajos',registros:'Registro técnico',observaciones:'Observaciones y soluciones',historial:'Historial',informes:'Informe técnico',aprobar:'Aprobar informes',costos:'Ver costos',respaldo:'Respaldo local',revisar:'Revisar informes'};
+const ALL=Object.keys(labels);
+let current=null;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const load=()=>{try{const x=JSON.parse(localStorage.getItem(USER_KEY)||'[]');return Array.isArray(x)?x:[]}catch{return []}};
+const save=x=>{try{localStorage.setItem(USER_KEY,JSON.stringify(x));return true}catch{alert('No se pudo guardar usuarios.');return false}};
+const can=p=>!!current&&(current.role==='Administrador'||current.permissions.includes(p));
+function initialUsers(){if(load().length)return;save([{id:'admin',name:'Administrador',login:'admin',pin:'1234',role:'Administrador',permissions:[...ROLE_PRESETS.Administrador],active:true}]);}
+function login(){
+ document.getElementById('v07-login')?.remove();
+ const root=document.createElement('div');root.id='v07-login';root.className='v07-login';
+ root.innerHTML=`<form id="v07-login-form" class="v07-login-card"><img src="assets/isotipo.jpg" alt="Logo"><h2>Acceso a INDUSTEC OS</h2><p>Automatización y Electricidad Industrial</p><p>INDUSTRIAL TECHNOLOGY AJ E.I.R.L.</p><label>Usuario<input id="v07-login-name" autocomplete="username" required placeholder="Usuario"></label><label>Contraseña<input id="v07-pin" type="password" autocomplete="current-password" required placeholder="Contraseña"></label><button class="btn" type="submit">Ingresar</button><p class="v07-warning">Primer ingreso: usuario <b>admin</b>, contraseña <b>1234</b>. Cambia esta clave desde Usuarios. Acceso local de demostración, no seguro para datos sensibles.</p></form>`;
+ document.body.appendChild(root);
+ root.querySelector('form').onsubmit=e=>{e.preventDefault();const login=root.querySelector('#v07-login-name').value.trim().toLowerCase();const pin=root.querySelector('#v07-pin').value;const u=load().find(x=>x.active!==false&&x.login.toLowerCase()===login&&x.pin===pin);if(!u){alert('Usuario o contraseña incorrectos');return}current=u;sessionStorage.setItem(SESSION_KEY,u.id);root.remove();opened=true;entering=false;page='inicio';render()};
+}
+function showSettings(html){
+ let modal=document.getElementById('v07-settings-modal');if(modal)modal.remove();
+ modal=document.createElement('div');modal.id='v07-settings-modal';modal.className='v07-settings-modal';
+ modal.innerHTML='<div class="v07-settings-dialog" role="dialog" aria-modal="true" aria-label="Configuración"><header class="v07-settings-header"><strong>⚙ Configuración del sistema</strong><button type="button" id="v07-settings-close" aria-label="Cerrar">✕</button></header><div class="v07-settings-content">'+html+'</div></div>';
+ document.body.appendChild(modal);modal.querySelector('#v07-settings-close').onclick=()=>modal.remove();
+ modal.addEventListener('click',e=>{if(e.target===modal)modal.remove()});
+}
+window.INDUSTEC_SHOW_SETTINGS=showSettings;
+function userPanel(){if(!can('usuarios')){alert('Acceso no autorizado.');return}
+ const users=load();showSettings(`${window.OS08_SETTINGS_TABS||''}${heading('Usuarios y permisos','El administrador crea cuentas y define su nivel de autoridad.')}<section class="panel"><h2>Crear usuario</h2><form id="v07-user-form"><div class="formgrid"><label>Nombre<input name="name" required maxlength="80"></label><label>Usuario de ingreso<input name="login" required maxlength="30" pattern="[A-Za-z0-9._-]+"></label><label>Contraseña temporal<input name="pin" type="password" required minlength="4"></label><label>Nivel de autoridad<select name="role"><option>Administrador</option><option>Supervisor</option><option selected>Técnico</option></select></label></div><details><summary>Personalizar permisos (opcional)</summary><div id="v07-perms" class="v07-perms"></div></details><button class="btn">Crear usuario</button></form></section><section class="panel"><h2>Usuarios registrados</h2>${users.map(u=>`<article class="row"><div><b>${esc(u.name)}</b><small>${esc(u.login)} · ${esc(u.role)} · ${u.active===false?'Inactivo':'Activo'}</small></div><div class="actions"><button class="btn secondary" data-v07-reset="${esc(u.id)}">Cambiar clave</button>${u.id!=='admin'?`<button class="btn secondary" data-v07-toggle="${esc(u.id)}">${u.active===false?'Activar':'Desactivar'}</button>`:''}</div></article>`).join('')}</section>`);
+ const form=document.getElementById('v07-user-form');const role=form.elements.role;const perms=document.getElementById('v07-perms');
+ function updatePerms(){perms.innerHTML=ALL.map(p=>`<label class="v07-perm"><input type="checkbox" name="perm" value="${p}" ${ROLE_PRESETS[role.value].includes(p)?'checked':''}> ${labels[p]}</label>`).join('')};role.onchange=updatePerms;updatePerms();
+ form.onsubmit=e=>{e.preventDefault();const data=new FormData(form);const login=String(data.get('login')).trim().toLowerCase();const all=load();if(all.some(u=>u.login.toLowerCase()===login)){alert('Este nombre de usuario ya existe');return}all.push({id:'u'+Date.now(),name:String(data.get('name')).trim(),login,pin:String(data.get('pin')),role:role.value,permissions:role.value==='Administrador'?[...ROLE_PRESETS.Administrador]:data.getAll('perm'),active:true});if(save(all))userPanel()};
+ document.querySelectorAll('[data-v07-reset]').forEach(b=>b.onclick=()=>{const next=prompt('Nueva contraseña (mínimo 4 caracteres):');if(next===null)return;if(next.length<4){alert('Mínimo 4 caracteres');return}const all=load(),u=all.find(x=>x.id===b.dataset.v07Reset);if(!u)return;u.pin=next;if(save(all))alert('Contraseña actualizada')});
+ document.querySelectorAll('[data-v07-toggle]').forEach(b=>b.onclick=()=>{const all=load(),u=all.find(x=>x.id===b.dataset.v07Toggle);if(!u)return;u.active=u.active===false?true:false;if(save(all))userPanel()});
+}
+function enhanceSelects(){
+ // Permite escribir libremente en campos de tipo de servicio y modalidad,
+ // conservando el name y el valor enviado por el formulario.
+ document.querySelectorAll('select[name="tipo"],select[name="modalidad"]').forEach((select,i)=>{
+  if(select.dataset.freeText==='1')return;
+  const input=document.createElement('input');input.name=select.name;input.value=select.value;input.placeholder='Escribe o elige una opción';input.setAttribute('list','v07-options-'+i);
+  const list=document.createElement('datalist');list.id='v07-options-'+i;list.innerHTML=Array.from(select.options).map(o=>`<option value="${esc(o.value||o.textContent)}"></option>`).join('');
+  select.removeAttribute('name');select.style.display='none';select.dataset.freeText='1';select.after(input,list);
+ });
+}
+function enhanceShell(){const shellEl=document.querySelector('.shell');if(!shellEl||!current)return;
+ const top=shellEl.querySelector('.top');if(top){const item=document.createElement('div');item.className='v07-account';item.innerHTML=`<span>👤 ${esc(current.name)}</span> <button type="button" class="v07-settings-btn" id="v07-settings" aria-label="Configuración" title="Configuración y usuarios">⚙</button> <button type="button" class="btn secondary" id="v07-logout">Salir</button>`;top.appendChild(item);if(!can('usuarios'))item.querySelector('#v07-settings').hidden=true;item.querySelector('#v07-settings').onclick=()=>{if(window.OS08_OPEN_SETTINGS)window.OS08_OPEN_SETTINGS();else userPanel()};item.querySelector('#v07-logout').onclick=()=>{current=null;sessionStorage.removeItem(SESSION_KEY);opened=false;page='inicio';login()}}
+ const nav=shellEl.querySelector('.nav');if(nav){nav.querySelectorAll('[data-page]').forEach(b=>{const p=b.dataset.page;const perm=p==='programacion'?'programacion':p==='informe'?'informes':p==='historial'?'historial':p==='registros'?'registros':p==='observaciones'||p==='pendientes'?'observaciones':null;if(perm&&!can(perm))b.hidden=true})}
+ if(!can('programacion'))document.querySelectorAll('#newtask').forEach(b=>{b.disabled=true;b.hidden=true});
+ enhanceSelects();
+}
+function install(){initialUsers();
+ enter=function(){login()};
+ const oldShell=shell;shell=function(...args){const result=oldShell.apply(this,args);enhanceShell();return result};
+ const oldGo=go;go=function(p){if(!current){login();return}if(p==='usuarios'){userPanel();return}const perm=p==='programacion'?'programacion':p==='informe'?'informes':p==='historial'?'historial':p==='registros'||p==='nuevo'?'registros':p==='observaciones'||p==='pendientes'?'observaciones':null;if(perm&&!can(perm)){alert('No tienes permiso para esta sección.');return}return oldGo(p)};
+ const oldRender=render;render=function(){if(!opened)return splash();return oldRender()};
+ const u=load().find(x=>x.id===sessionStorage.getItem(SESSION_KEY)&&x.active!==false);if(u){current=u;opened=true;page='inicio';render()}else{opened=false;page='inicio';login()}
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
+window.INDUSTEC_AUTH={openUsers:userPanel,getUser:()=>current?{id:current.id,name:current.name,role:current.role}:null,can};
+})();

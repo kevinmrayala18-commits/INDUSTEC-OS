@@ -1,0 +1,3 @@
+INDUSTEC OS v0.8 — Integración inicial Supabase y Proveedores.
+Abrir CONFIGURACION_SUPABASE.md y seguir los pasos.
+Esta versión NO sincroniza todavía todos los módulos ni sustituye el login local.
