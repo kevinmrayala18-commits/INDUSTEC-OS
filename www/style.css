@@ -128,3 +128,17 @@
 .v07-settings-dialog{width:min(100%,980px);max-height:94dvh;min-height:0;overflow:hidden}
 .v07-settings-content{overflow-y:auto;overscroll-behavior:contain;min-height:0}
 @media(max-width:700px){.v07-settings-modal{padding:8px}.v07-settings-dialog{max-height:96dvh}.os08-fields{grid-template-columns:1fr}}
+
+/* Android tablet portrait: header controls stay aligned and scroll instead of overlapping. */
+@media (max-width: 1100px) {
+ .shell .top{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0;height:auto;min-height:58px;padding:8px 12px}
+ .shell .top > *{min-width:0}
+ .shell .top .v07-account{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;margin-left:auto;max-width:100%}
+ .shell .top .v07-account span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px}
+ .shell .top .v07-account button{flex-shrink:0;white-space:nowrap}
+}
+@media (max-width: 750px) {
+ .shell .top .v07-account span{display:none}
+ .shell .top .v07-account{gap:5px}
+ .shell .top .v07-account button{padding:7px 9px}
+}
