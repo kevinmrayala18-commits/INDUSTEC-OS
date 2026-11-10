@@ -19,9 +19,22 @@ function initialUsers(){if(load().length)return;save([{id:'admin',name:'Administ
 function login(){
  document.getElementById('v07-login')?.remove();
  const root=document.createElement('div');root.id='v07-login';root.className='v07-login';
- root.innerHTML=`<form id="v07-login-form" class="v07-login-card"><img src="assets/isotipo.jpg" alt="Logo"><h2>Acceso a INDUSTEC OS</h2><p>Automatización y Electricidad Industrial</p><p>INDUSTRIAL TECHNOLOGY AJ E.I.R.L.</p><label>Usuario<input id="v07-login-name" autocomplete="username" required placeholder="Usuario"></label><label>Contraseña<input id="v07-pin" type="password" autocomplete="current-password" required placeholder="Contraseña"></label><button class="btn" type="submit">Ingresar</button><p class="v07-warning">Primer ingreso: usuario <b>admin</b>, contraseña <b>1234</b>. Cambia esta clave desde Usuarios. Acceso local de demostración, no seguro para datos sensibles.</p></form>`;
+ root.innerHTML=`<form id="v07-login-form" class="v07-login-card"><img src="assets/isotipo.jpg" alt="Logo"><h2>Acceso a INDUSTEC OS</h2><p>Automatización y Electricidad Industrial</p><p>INDUSTRIAL TECHNOLOGY AJ E.I.R.L.</p><label>Usuario<input id="v07-login-name" autocomplete="username" required placeholder="Usuario"></label><label>Contraseña<input id="v07-pin" type="password" autocomplete="current-password" required placeholder="Contraseña"></label><button class="btn" type="submit">Ingresar</button></form>`;
  document.body.appendChild(root);
- root.querySelector('form').onsubmit=e=>{e.preventDefault();const login=root.querySelector('#v07-login-name').value.trim().toLowerCase();const pin=root.querySelector('#v07-pin').value;const u=load().find(x=>x.active!==false&&x.login.toLowerCase()===login&&x.pin===pin);if(!u){alert('Usuario o contraseña incorrectos');return}current=u;sessionStorage.setItem(SESSION_KEY,u.id);root.remove();opened=true;entering=false;page='inicio';render()};
+ root.querySelector('form').onsubmit=e=>{e.preventDefault();const login=root.querySelector('#v07-login-name').value.trim().toLowerCase();const pin=root.querySelector('#v07-pin').value;const u=load().find(x=>x.active!==false&&x.login.toLowerCase()===login&&x.pin===pin);if(!u){alert('Usuario o contraseña incorrectos');return}current=u;sessionStorage.setItem(SESSION_KEY,u.id);root.remove();opened=true;entering=false;page='inicio';render();welcome(u)};
+}
+function welcome(user){
+ const name=String(user.name||user.login||'').trim();
+ if(!name)return;
+ const overlay=document.createElement('div');overlay.setAttribute('role','status');overlay.setAttribute('aria-live','polite');
+ overlay.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(5,32,53,.94);display:flex;align-items:center;justify-content:center;color:white;text-align:center;animation:industecFadeIn .35s ease';
+ const card=document.createElement('div');card.style.cssText='padding:32px;max-width:85vw';
+ const img=document.createElement('img');img.src='assets/isotipo.jpg';img.alt='INDUSTEC OS';img.style.cssText='width:100px;height:100px;object-fit:contain;border-radius:22px;margin:0 auto 20px;display:block';
+ const title=document.createElement('h2');title.textContent='¡Bienvenido, '+name+'!';title.style.cssText='font-size:clamp(23px,4vw,36px);margin:0 0 10px';
+ const subtitle=document.createElement('p');subtitle.textContent='INDUSTEC OS · Gestión técnica';subtitle.style.cssText='opacity:.8';
+ card.append(img,title,subtitle);overlay.append(card);document.body.append(overlay);
+ const style=document.createElement('style');style.textContent='@keyframes industecFadeIn{from{opacity:0;transform:scale(1.02)}to{opacity:1;transform:scale(1)}}';overlay.append(style);
+ setTimeout(()=>overlay.remove(),1900);
 }
 function showSettings(html){
  let modal=document.getElementById('v07-settings-modal');if(modal)modal.remove();
