@@ -34,11 +34,11 @@ jobs:
           python - <<'PY'
           from PIL import Image,ImageOps,ImageDraw
           from pathlib import Path
-          src=Image.open('www/assets/isotipo.jpg').convert('RGB')
+          src=Image.open('www/assets/logo-integrado.png').convert('RGBA')
           for density,size in [('mdpi',48),('hdpi',72),('xhdpi',96),('xxhdpi',144),('xxxhdpi',192)]:
-              base=Image.new('RGB',(size,size),'white')
-              inner=ImageOps.contain(src,(int(size*.86),int(size*.86)),Image.Resampling.LANCZOS)
-              base.paste(inner,((size-inner.width)//2,(size-inner.height)//2))
+              base=Image.new('RGBA',(size,size),'#075d83')
+              inner=ImageOps.contain(src,(int(size*.94),int(size*.94)),Image.Resampling.LANCZOS)
+              base.alpha_composite(inner,((size-inner.width)//2,(size-inner.height)//2))
               folder=Path('android/app/src/main/res/mipmap-'+density)
               folder.mkdir(parents=True,exist_ok=True)
               for name in ['ic_launcher.png','ic_launcher_round.png','ic_launcher_foreground.png']:
