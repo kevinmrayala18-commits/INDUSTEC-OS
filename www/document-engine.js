@@ -1,6 +1,14 @@
-import {Document,Packer,Paragraph,TextRun,Table,TableRow,TableCell,WidthType,ImageRun,HeadingLevel,AlignmentType} from 'docx';
+import {Document,Packer,Paragraph,TextRun,Table,TableRow,TableCell,WidthType,ImageRun,HeadingLevel,AlignmentType,Header} from 'docx';
 import {jsPDF} from 'jspdf';
 const text=n=>n?.textContent||'';
+async function templateHeader(){
+ const img=new Image();img.src='assets/plantilla-informe.png';
+ await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject});
+ const canvas=document.createElement('canvas');canvas.width=1200;canvas.height=310;
+ const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,img.naturalWidth,img.naturalHeight*.26,0,0,1200,310);
+ return canvas.toDataURL('image/png');
+}
+
 const dataBytes=async src=>new Uint8Array(await(await fetch(src)).arrayBuffer());
 function runs(node,style={}){
  if(node.nodeType===3)return [new TextRun({text:node.nodeValue||'',...style})];
@@ -32,14 +40,14 @@ async function blocks(root){
  return out;
 }
 window.INDUSTEC_DOCX_BLOB=async function(editor){
- const children=await blocks(editor);
- const doc=new Document({sections:[{properties:{page:{size:{width:11906,height:16838},margin:{top:2100,right:1400,bottom:1500,left:1400}}},children:children.length?children:[new Paragraph('Informe técnico')]}]});
+ const children=await blocks(editor);let header;try{const data=await dataBytes(await templateHeader());header=new Header({children:[new Paragraph({children:[new ImageRun({data,type:'png',transformation:{width:515,height:133}})]})]})}catch(e){console.warn('Membrete no disponible',e)}
+ const doc=new Document({sections:[{headers:header?{default:header}:undefined,properties:{page:{size:{width:11906,height:16838},margin:{top:3100,right:1400,bottom:1500,left:1400,header:0}}},children:children.length?children:[new Paragraph('Informe técnico')]}]});
  return Packer.toBlob(doc);
 };
 window.INDUSTEC_PDF_TEXT_BLOB=async function(editor){
  const pdf=new jsPDF({unit:'mm',format:'a4',compress:true});
- let y=48;const left=26,maxWidth=158;const pageBottom=267;
- const addPage=()=>{pdf.addPage();y=48};
+ let y=57;const left=26,maxWidth=158;const pageBottom=267;let letterhead;try{letterhead=await templateHeader()}catch(e){console.warn('Membrete no disponible',e)}const drawHeader=()=>{if(letterhead)pdf.addImage(letterhead,'PNG',0,0,210,54,undefined,'FAST')};drawHeader();
+ const addPage=()=>{pdf.addPage();drawHeader();y=57};
  const put=(str,size=10,bold=false)=>{
   pdf.setFont('helvetica',bold?'bold':'normal');pdf.setFontSize(size);
   for(const line of pdf.splitTextToSize(String(str||' '),maxWidth)){
