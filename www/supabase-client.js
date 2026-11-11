@@ -1,19 +1,126 @@
-/* INDUSTEC OS 0.8: cliente Supabase REST/Auth sin bibliotecas externas.
-   La clave publishable es pública; NUNCA usar service_role/secret aquí.
-   Esta integración es optativa y NO sincroniza aún los módulos antiguos. */
+/* INDUSTEC OS v0.9: Supabase Auth REST con sesión renovable cifrada en Android.
+   No almacenar claves de usuario, access tokens ni refresh tokens en localStorage. */
 (()=>{'use strict';
-const SETTINGS='industec_os_v08_settings';let session=null;
-const cfg=()=>{let x={};try{x=JSON.parse(localStorage.getItem(SETTINGS)||'{}')}catch{};return {url:'https://icfqepuureyxsaxtvgok.supabase.co',key:'sb_publishable_yv4-0Q_3ELo48Wg_8a-7cw_5rSnpq49'}};
-function base(){const c=cfg();if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(c.url)||!c.key)throw Error('Configura la URL y la clave pública en Almacenamiento.');if(/service_role|sb_secret_/i.test(c.key))throw Error('No uses claves privadas en el navegador.');return c}
-async function request(path,{method='GET',body,token,headers={}}={}){const c=base();const res=await fetch(c.url+path,{method,headers:{apikey:c.key,Authorization:'Bearer '+(token||session?.access_token||c.key),'Content-Type':'application/json',...headers},body:body===undefined?undefined:JSON.stringify(body)});const raw=await res.text();let obj;try{obj=raw?JSON.parse(raw):null}catch{obj=raw}if(!res.ok)throw Error(obj?.msg||obj?.message||obj?.error_description||'Error Supabase '+res.status);return obj}
-async function signIn(email,password){const s=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}});if(!s.access_token)throw Error('No se recibió una sesión válida');session=s;return s}
-function signOut(){session=null}
-async function profile(){if(!session)throw Error('Inicia sesión en Supabase primero');const rows=await request('/rest/v1/profiles?select=organization_id,role,active&id=eq.'+encodeURIComponent(session.user.id));const p=rows?.[0];if(!p?.active||!p.organization_id)throw Error('El usuario aún no tiene un perfil activo vinculado a una organización.');return p}
+const SETTINGS='industec_os_v08_settings';
+const SECURE_KEY='industec_os_supabase_refresh_v1';
+let session=null,expiresAt=0,refreshTask=null,restoreTask=null,persistenceWarning='';
+const cfg=()=>({url:'https://icfqepuureyxsaxtvgok.supabase.co',key:'sb_publishable_yv4-0Q_3ELo48Wg_8a-7cw_5rSnpq49'});
+function base(){const c=cfg();if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(c.url)||!c.key)throw Error('Configuración de Supabase inválida');if(/service_role|sb_secret_/i.test(c.key))throw Error('No se permiten claves privadas en la aplicación');return c}
+function nativeStore(){return window.Capacitor?.isNativePlatform?.()?window.INDUSTEC_SECURE_STORAGE:null}
+async function storeRefresh(token){
+ const secure=nativeStore();
+ if(!secure){persistenceWarning='La sesión automática requiere la APK con almacenamiento seguro.';return false}
+ try{
+  await secure.set({key:SECURE_KEY,value:token});
+  persistenceWarning='';return true;
+ }catch(e){persistenceWarning='No se pudo guardar la sesión cifrada en este dispositivo.';return false}
+}
+async function clearStoredRefresh(){
+ const secure=nativeStore();if(secure)try{await secure.remove({key:SECURE_KEY})}catch(e){console.warn('INDUSTEC: no se pudo borrar la sesión almacenada')}
+}
+function saveSession(s){
+ if(!s?.access_token||!s?.refresh_token||!s?.user?.id)throw Error('El servidor no devolvió una sesión válida');
+ session=s;
+ expiresAt=s.expires_at?Number(s.expires_at)*1000:Date.now()+Number(s.expires_in||3600)*1000;
+ return s;
+}
+async function refreshToken(refresh){
+ const c=base();
+ const response=await fetch(c.url+'/auth/v1/token?grant_type=refresh_token',{
+  method:'POST',headers:{apikey:c.key,'Content-Type':'application/json'},
+  body:JSON.stringify({refresh_token:refresh})
+ });
+ let data={};try{data=await response.json()}catch{}
+ if(!response.ok){
+  const msg=data?.error_description||data?.msg||data?.message||'No fue posible renovar la sesión';
+  const e=new Error(msg);e.status=response.status;
+  throw e;
+ }
+ saveSession(data);
+ await storeRefresh(data.refresh_token);
+ return session;
+}
+async function renew(refresh){
+ if(!refreshTask)refreshTask=refreshToken(refresh).finally(()=>{refreshTask=null});
+ return refreshTask;
+}
+async function restoreSession(){
+ if(session)return true;
+ if(restoreTask)return restoreTask;
+ restoreTask=(async()=>{
+  const secure=nativeStore();
+  if(!secure)return false;
+  let token;
+  try{token=(await secure.get({key:SECURE_KEY}))?.value}catch{return false}
+  if(!token)return false;
+  try{await renew(token);return true}
+  catch(err){
+   // No destruir sesiones ante cortes de conexión o errores temporales.
+   if(err.status===400||err.status===401){await clearStoredRefresh();session=null;expiresAt=0}
+   return false;
+  }
+ })().finally(()=>{restoreTask=null});
+ return restoreTask;
+}
+async function ensureSession(){
+ if(!session)await restoreSession();
+ if(!session)throw Error('Inicia sesión en Supabase desde Almacenamiento.');
+ if(Date.now()>=expiresAt-60000)await renew(session.refresh_token);
+ return session;
+}
+async function request(path,{method='GET',body,token,headers={}}={}){
+ const c=base(),authPath=path.startsWith('/auth/v1/token');
+ if(!authPath&&!token)await ensureSession();
+ const execute=async bearer=>{
+  const res=await fetch(c.url+path,{method,headers:{apikey:c.key,Authorization:'Bearer '+bearer,'Content-Type':'application/json',...headers},body:body===undefined?undefined:JSON.stringify(body)});
+  const raw=await res.text();let obj;try{obj=raw?JSON.parse(raw):null}catch{obj=raw}
+  return {res,obj};
+ };
+ let {res,obj}=await execute(token||session?.access_token||c.key);
+ if(res.status===401&&!authPath&&!token&&session?.refresh_token){
+  await renew(session.refresh_token);
+  ({res,obj}=await execute(session.access_token));
+ }
+ if(!res.ok)throw Error(obj?.msg||obj?.message||obj?.error_description||'Error Supabase '+res.status);
+ return obj;
+}
+async function signIn(email,password){
+ const result=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}});
+ saveSession(result);
+ await storeRefresh(result.refresh_token);
+ return {user:result.user};
+}
+async function signOut(){
+ const old=session;
+ session=null;expiresAt=0;
+ await clearStoredRefresh();
+ if(old?.access_token){
+  const c=base();
+  try{await fetch(c.url+'/auth/v1/logout',{method:'POST',headers:{apikey:c.key,Authorization:'Bearer '+old.access_token}})}catch(e){console.warn('Sesión local cerrada; sin conexión para invalidar sesión remota')}
+ }
+}
+async function profile(){await ensureSession();const rows=await request('/rest/v1/profiles?select=organization_id,role,active&id=eq.'+encodeURIComponent(session.user.id));const p=rows?.[0];if(!p?.active||!p.organization_id)throw Error('Tu cuenta no tiene un perfil activo vinculado a la empresa.');return p}
 async function test(){const p=await profile();return 'Conectado a Supabase · Rol: '+p.role}
 async function listProviders(){const p=await profile();return request('/rest/v1/suppliers?select=*&organization_id=eq.'+encodeURIComponent(p.organization_id)+'&order=created_at.desc')}
 async function addProvider(values){const p=await profile();if(p.role!=='Administrador')throw Error('Solo el administrador puede registrar proveedores');const v={...values,organization_id:p.organization_id,created_by:session.user.id};for(const k of Object.keys(v))if(v[k]==='')v[k]=null;if(v.website&&!/^https?:\/\//i.test(v.website))throw Error('El enlace debe empezar con https://');return request('/rest/v1/suppliers',{method:'POST',headers:{Prefer:'return=representation'},body:v})}
 async function deleteProvider(id){const p=await profile();if(p.role!=='Administrador')throw Error('Acceso no autorizado');return request('/rest/v1/suppliers?id=eq.'+encodeURIComponent(id)+'&organization_id=eq.'+encodeURIComponent(p.organization_id),{method:'DELETE'})}
-async function uploadFile(bucket,path,blob){const c=base();if(!session?.access_token)throw Error('Inicia sesión para subir archivos');const res=await fetch(c.url+'/storage/v1/object/'+encodeURIComponent(bucket)+'/'+path.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:{apikey:c.key,Authorization:'Bearer '+session.access_token,'Content-Type':blob.type||'application/octet-stream','x-upsert':'false'},body:blob});if(!res.ok){const detail=await res.text();throw Error('No se pudo subir archivo: '+detail.slice(0,300))}return res.json()}
-async function downloadFile(bucket,path){const c=base();if(!session?.access_token)throw Error('Inicia sesión para recuperar archivos');const url=c.url+'/storage/v1/object/authenticated/'+encodeURIComponent(bucket)+'/'+path.split('/').map(encodeURIComponent).join('/');const res=await fetch(url,{headers:{apikey:c.key,Authorization:'Bearer '+session.access_token}});if(!res.ok)throw Error('No se pudo recuperar fotografía ('+res.status+'): '+(await res.text()).slice(0,180));return res.blob()}
-window.OS08_CLOUD={downloadFile,uploadFile,signIn,signOut,hasSession:()=>!!session,userId:()=>session?.user?.id,profile,db:(path,opts)=>request('/rest/v1'+path,opts),test,listProviders,addProvider,deleteProvider};
+async function uploadFile(bucket,path,blob){
+ await ensureSession();const c=base();
+ const upload=async()=>fetch(c.url+'/storage/v1/object/'+encodeURIComponent(bucket)+'/'+path.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:{apikey:c.key,Authorization:'Bearer '+session.access_token,'Content-Type':blob.type||'application/octet-stream','x-upsert':'false'},body:blob});
+ let res=await upload();
+ if(res.status===401){await renew(session.refresh_token);res=await upload()}
+ if(!res.ok)throw Error('No se pudo subir archivo: '+(await res.text()).slice(0,300));
+ return res.json();
+}
+async function downloadFile(bucket,path){
+ await ensureSession();const c=base();
+ const load=async()=>fetch(c.url+'/storage/v1/object/authenticated/'+encodeURIComponent(bucket)+'/'+path.split('/').map(encodeURIComponent).join('/'),{headers:{apikey:c.key,Authorization:'Bearer '+session.access_token}});
+ let res=await load();if(res.status===401){await renew(session.refresh_token);res=await load()}
+ if(!res.ok)throw Error('No se pudo recuperar archivo ('+res.status+'): '+(await res.text()).slice(0,180));
+ return res.blob();
+}
+window.OS08_CLOUD={downloadFile,uploadFile,signIn,signOut,restoreSession,hasSession:()=>!!session,
+ userId:()=>session?.user?.id,profile,db:(path,opts)=>request('/rest/v1'+path,opts),test,listProviders,addProvider,deleteProvider,
+ persistenceWarning:()=>persistenceWarning,secureStorageAvailable:()=>!!nativeStore()};
+void restoreSession();
 })();
