@@ -30,3 +30,19 @@
 .r62-sheet{box-shadow:0 4px 20px #182d3b2e}
 .r62-sheet-body .r62-overflow{outline:2px dashed #cb6e19!important}
 .v07-report-warning{background:#fff5e8;border:1px solid #edc99e;border-radius:8px;padding:10px 12px;font-size:12px;color:#7d4b1d;margin-top:10px}
+
+
+/* INDUSTEC Document Studio — cinta tipo Microsoft Word */
+.r62-workspace{background:#edf2f7;border:1px solid #cbd7e3}
+.r62-head{background:#fff;border-bottom:1px solid #d7e1eb;padding:15px!important}
+.r62-head-actions{display:flex;gap:8px;flex-wrap:wrap}
+.r62-head-actions .btn{font-weight:700;border-radius:7px;min-height:40px}
+.v63-ribbon{background:#fff!important;border:1px solid #d6e0eb!important;border-radius:10px!important;box-shadow:0 2px 9px #143d5c0c}
+.v63-tabs{background:#f5f8fc!important;border-bottom:1px solid #d5e0eb!important;display:flex;gap:3px;overflow-x:auto}
+.v63-tabs button{min-height:40px;padding:9px 15px!important;font-weight:600!important;color:#244560!important;border-radius:6px 6px 0 0}
+.v63-tabs button.active,.v63-tabs button[aria-selected="true"]{background:white!important;color:#075d83!important;border-bottom:3px solid #0876aa!important}
+.v63-tools{padding:12px!important;display:flex;flex-wrap:wrap;align-items:center;gap:7px!important;min-height:66px}
+.v63-tools button,.v63-tools select{min-height:35px;border:1px solid #d7e2ed!important;border-radius:6px!important;background:#fff!important;color:#173a56!important}
+.v63-tools button:hover{background:#eaf4fc!important}
+.r62-sheet{box-shadow:0 5px 22px #213a5530!important}
+@media(max-width:720px){.r62-head{display:flex;flex-direction:column;gap:12px}.r62-head-actions{width:100%}.r62-head-actions .btn{flex:1 1 130px}.v63-tools{flex-wrap:nowrap;overflow-x:auto;min-height:60px}.v63-tools>*{flex-shrink:0}}
