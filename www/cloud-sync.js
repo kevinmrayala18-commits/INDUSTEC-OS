@@ -80,7 +80,7 @@ async function download(){
  }
  localStorage.setItem(PHOTO,JSON.stringify(pics));
  const drafts=(()=>{try{return JSON.parse(localStorage.getItem(DOC)||'{}')}catch{return {}}})();
- const reports=await api.db('/technical_reports?select=id,job_id,content&organization_id=eq.'+org+'&order=created_at.desc&limit=1000');
+ const reports=await api.db('/technical_reports?select=id,job_id,content&organization_id=eq.'+org+'&order=updated_at.desc&limit=1000');
  for(const report of reports){
   const rid=String(report.content?.localRecordId??jobToLocal.get(String(report.job_id))??'');
   if(!rid||!local(REG).some(x=>String(x.id)===rid))continue;
