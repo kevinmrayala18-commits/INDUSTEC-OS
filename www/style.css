@@ -227,3 +227,14 @@ html,body,#app{max-width:100%;overflow-x:hidden}
 .side .nav button.active{padding-left:10px!important}
 .side .nav button svg,.side .nav button .lucide,.side .nav button i{flex:0 0 18px!important;width:18px!important;height:18px!important;margin:0!important}
 .side .nav button span{margin:0!important}
+
+/* v0.9: menú lateral homogéneo, incluido Informe técnico. */
+@media(min-width:901px){
+ .shell .side .nav{display:flex!important;flex-direction:column!important;align-items:stretch!important}
+ .shell .side .nav button{display:grid!important;grid-template-columns:20px minmax(0,1fr)!important;align-items:center!important;justify-content:initial!important;column-gap:12px!important;width:100%!important;min-width:0!important;text-align:left!important}
+ .shell .side .nav button .os-nav-icon{grid-column:1!important;display:block!important;width:20px!important;height:20px!important;margin:0!important;justify-self:center!important;flex:none!important}
+ .shell .side .nav button span{grid-column:2!important;display:block!important;min-width:0!important;white-space:normal!important;text-align:left!important;margin:0!important;line-height:1.3!important}
+}
+.r62-head-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.r62-head-actions .btn{white-space:nowrap}
+@media(max-width:900px){.r62-head{display:flex;flex-wrap:wrap;gap:10px}.r62-head>label{min-width:0;flex:1 1 100%}.r62-head-actions{width:100%}.r62-head-actions .btn{flex:1 1 auto}}
