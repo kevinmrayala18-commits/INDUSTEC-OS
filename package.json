@@ -10,9 +10,11 @@
     "@capacitor/core": "7.4.4",
     "@capacitor/android": "7.4.4",
     "@capacitor/filesystem": "7.1.4",
-    "@capacitor/share": "7.0.2"
+    "@capacitor/share": "7.0.2",
+    "html2pdf.js": "0.10.3"
   },
   "devDependencies": {
-    "@capacitor/cli": "7.4.4"
+    "@capacitor/cli": "7.4.4",
+    "esbuild": "0.25.12"
   }
 }
