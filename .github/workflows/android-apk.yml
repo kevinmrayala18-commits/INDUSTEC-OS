@@ -25,7 +25,7 @@ jobs:
       - name: Instalar dependencias
         run: npm install --no-audit --no-fund
       - name: Preparar generador PDF offline
-        run: npx esbuild node_modules/html2pdf.js/dist/html2pdf.bundle.min.js --bundle --minify --loader:.js=copy --outfile=www/vendor-html2pdf.js
+        run: cp node_modules/html2pdf.js/dist/html2pdf.bundle.min.js www/vendor-html2pdf.js
       - name: Crear proyecto Android
         run: npx cap add android
       - name: Sincronizar archivos web
