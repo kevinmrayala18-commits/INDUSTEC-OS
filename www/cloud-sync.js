@@ -1,5 +1,5 @@
 /* INDUSTEC OS v0.9 Beta: sincronización manual no destructiva de programación y registros.
-   Fotos e informes siguen locales hasta la siguiente fase. */
+   Incluye fotografías e informes HTML; archivos PDF/DOCX requieren exportación independiente. */
 (()=>{'use strict';
 const TASK='industec_os_v02_tareas',REG='industec_os_v01_inspecciones',PHOTO='industec_os_v05_fotos',DOC='industec_os_v062_documents';
 const mapKey='industec_os_v09_cloud_ids';
@@ -57,5 +57,24 @@ async function download(){const api=window.OS08_CLOUD;if(!api?.hasSession())thro
  }
  saveMap(m);return `Recuperados ${added} registros nuevos. No se reemplazaron registros locales existentes.`;
 }
-window.OS09_SYNC={upload,download};
+// Sincronización del informe tras guardarlo localmente: conserva el borrador si no hay red.
+let saving=false;
+async function syncAfterSave(){
+ if(saving||!window.OS08_CLOUD?.hasSession())return;
+ saving=true;
+ const status=document.getElementById('report-save-status');
+ if(status)status.textContent='Guardado local · sincronizando…';
+ try{
+  await upload();
+  if(status)status.textContent='Guardado local y sincronizado en Supabase';
+ }catch(err){
+  if(status)status.textContent='Guardado local · nube pendiente';
+  console.warn('INDUSTEC OS: sincronización pendiente',err);
+ }finally{saving=false}
+}
+document.addEventListener('click',e=>{
+ const btn=e.target.closest?.('#report-save');
+ if(btn)setTimeout(syncAfterSave,150);
+});
+window.OS09_SYNC={upload,download,syncAfterSave};
 })();
