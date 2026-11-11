@@ -41,7 +41,7 @@ async function refreshToken(refresh){
  return session;
 }
 async function renew(refresh){
- if(!refreshTask)refreshTask=refreshToken(refresh).finally(()=>{refreshTask=null});
+ if(!refreshTask)refreshTask=refreshToken(refresh).catch(async err=>{if(err.status===400||err.status===401){session=null;expiresAt=0;await clearStoredRefresh()}throw err}).finally(()=>{refreshTask=null});
  return refreshTask;
 }
 async function restoreSession(){
@@ -78,7 +78,7 @@ async function request(path,{method='GET',body,token,headers={}}={}){
   const raw=await res.text();let obj;try{obj=raw?JSON.parse(raw):null}catch{obj=raw}
   return {res,obj};
  };
- let {res,obj}=await execute(token||session?.access_token||c.key);
+ let {res,obj}=await execute(authPath?c.key:(token||session?.access_token||c.key));
  if(res.status===401&&!authPath&&!token&&session?.refresh_token){
   await renew(session.refresh_token);
   ({res,obj}=await execute(session.access_token));
@@ -87,6 +87,7 @@ async function request(path,{method='GET',body,token,headers={}}={}){
  return obj;
 }
 async function signIn(email,password){
+ if(restoreTask)await restoreTask;
  const result=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}});
  saveSession(result);
  await storeRefresh(result.refresh_token);
