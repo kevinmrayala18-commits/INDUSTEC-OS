@@ -155,5 +155,7 @@ function studio(){
 }
 report=studio;
 window.INDUSTEC_DOCUMENT_STUDIO={open:studio,save:localSave};
+document.addEventListener('click',e=>{if(e.target.closest('[data-page],#v07-logout,#v07-settings')){clearTimeout(timer);if($('r62-editor'))localSave()}},true);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&$('r62-editor'))localSave()});
 window.addEventListener('pagehide',()=>{if($('r62-editor'))localSave()});
 })();
