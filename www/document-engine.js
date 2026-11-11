@@ -1,0 +1,65 @@
+import {Document,Packer,Paragraph,TextRun,Table,TableRow,TableCell,WidthType,ImageRun,HeadingLevel,AlignmentType} from 'docx';
+import {jsPDF} from 'jspdf';
+const text=n=>n?.textContent||'';
+const dataBytes=async src=>new Uint8Array(await(await fetch(src)).arrayBuffer());
+function runs(node,style={}){
+ if(node.nodeType===3)return [new TextRun({text:node.nodeValue||'',...style})];
+ if(node.nodeType!==1)return [];
+ const tag=node.tagName.toLowerCase();
+ if(tag==='br')return [new TextRun({break:1})];
+ const next={...style,bold:style.bold||tag==='b'||tag==='strong',italics:style.italics||tag==='i'||tag==='em',underline:style.underline||tag==='u'?{}:undefined};
+ return [...node.childNodes].flatMap(n=>runs(n,next));
+}
+async function blocks(root){
+ const out=[];
+ for(const el of root.children){
+  const tag=el.tagName.toLowerCase();
+  if(tag==='table'){
+   const rows=[...el.querySelectorAll('tr')].map(tr=>new TableRow({children:[...tr.children].map(cell=>new TableCell({children:[new Paragraph({children:runs(cell)})]}) )}));
+   if(rows.length)out.push(new Table({rows,width:{size:100,type:WidthType.PERCENTAGE}}));
+  }else if(tag==='figure'||tag==='img'){
+   const img=tag==='img'?el:el.querySelector('img');
+   if(img){try{const bytes=await dataBytes(img.src);out.push(new Paragraph({children:[new ImageRun({data:bytes,transformation:{width:360,height:240},type:img.src.includes('png')?'png':'jpg'})]}))}catch(e){out.push(new Paragraph('[Imagen no disponible]'))}}
+   if(tag==='figure')out.push(new Paragraph(text(el.querySelector('figcaption'))));
+  }else if(tag==='ul'||tag==='ol'){
+   for(const li of el.querySelectorAll(':scope > li'))out.push(new Paragraph({children:runs(li),bullet:tag==='ul'?{level:0}:undefined,numbering:undefined}));
+  }else if(tag==='div'&&el.classList.contains('r62-manual-break')){
+   out.push(new Paragraph({pageBreakBefore:true}));
+  }else if(['p','h1','h2','h3','div','blockquote'].includes(tag)){
+   out.push(new Paragraph({children:runs(el),heading:tag==='h1'?HeadingLevel.HEADING_1:tag==='h2'?HeadingLevel.HEADING_2:tag==='h3'?HeadingLevel.HEADING_3:undefined,spacing:{after:130}}));
+  }
+ }
+ return out;
+}
+window.INDUSTEC_DOCX_BLOB=async function(editor){
+ const children=await blocks(editor);
+ const doc=new Document({sections:[{properties:{page:{size:{width:11906,height:16838},margin:{top:2100,right:1400,bottom:1500,left:1400}}},children:children.length?children:[new Paragraph('Informe técnico')]}]});
+ return Packer.toBlob(doc);
+};
+window.INDUSTEC_PDF_TEXT_BLOB=async function(editor){
+ const pdf=new jsPDF({unit:'mm',format:'a4',compress:true});
+ let y=48;const left=26,maxWidth=158;const pageBottom=267;
+ const addPage=()=>{pdf.addPage();y=48};
+ const put=(str,size=10,bold=false)=>{
+  pdf.setFont('helvetica',bold?'bold':'normal');pdf.setFontSize(size);
+  for(const line of pdf.splitTextToSize(String(str||' '),maxWidth)){
+   if(y>pageBottom)addPage();pdf.text(line,left,y);y+=size*.43+1.4;
+  }y+=2;
+ };
+ for(const el of editor.children){
+  const tag=el.tagName.toLowerCase();
+  if(el.classList.contains('r62-manual-break')){addPage();continue}
+  if(tag==='figure'||tag==='img'){
+   const img=tag==='img'?el:el.querySelector('img');
+   if(img){try{if(y>205)addPage();const src=img.src;pdf.addImage(src,src.includes('png')?'PNG':'JPEG',left,y,76,53,undefined,'FAST');y+=56}catch(e){put('[Fotografía no disponible]')}}
+   if(tag==='figure')put(text(el.querySelector('figcaption')),9);continue;
+  }
+  if(tag==='table'){
+   for(const row of el.querySelectorAll('tr'))put([...row.children].map(text).join('   |   '),9);
+   continue;
+  }
+  if(tag==='ul'||tag==='ol'){for(const li of el.querySelectorAll('li'))put('• '+text(li));continue}
+  put(text(el),tag==='h1'?14:tag==='h2'?12:10,['h1','h2','h3'].includes(tag));
+ }
+ return pdf.output('blob');
+};
