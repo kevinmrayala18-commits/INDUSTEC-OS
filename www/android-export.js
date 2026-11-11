@@ -42,3 +42,30 @@ window.INDUSTEC_SAVE_PDF=async function(pages,filename,recordId){
   }
  }finally{root.remove()}
 };
+
+
+/* Guardado de documentos Office Open XML y PDF con tipo MIME correcto. */
+window.INDUSTEC_SAVE_BLOB=async function(blob,filename,recordId){
+ if(!blob?.size)throw Error('El documento generado está vacío');
+ const type=filename.toLowerCase().endsWith('.docx')?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':'application/pdf';
+ const data=new Blob([blob],{type});
+ if(recordId&&window.OS09_SYNC?.uploadGeneratedReportDocument&&window.OS08_CLOUD?.hasSession()){
+  try{await window.OS09_SYNC.uploadGeneratedReportDocument(recordId,data,filename)}catch(e){console.warn('Sincronización de documento pendiente:',e)}
+ }
+ const plugins=window.Capacitor?.Plugins;
+ if(window.Capacitor?.isNativePlatform?.()&&plugins?.Filesystem&&plugins?.Share){
+  const bytes=new Uint8Array(await data.arrayBuffer());let binary='';
+  for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  const saved=await plugins.Filesystem.writeFile({path:filename,data:btoa(binary),directory:'CACHE',recursive:true});
+  await plugins.Share.share({title:filename,url:saved.uri,dialogTitle:'Guardar o compartir '+filename});
+ }else{
+  const url=URL.createObjectURL(data),a=document.createElement('a');
+  a.href=url;a.download=filename;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(url);a.remove()},15000);
+ }
+};
+window.INDUSTEC_SAVE_PDF_TEXT=async function(editor,filename,recordId){
+ if(!window.INDUSTEC_PDF_TEXT_BLOB)throw Error('Motor PDF no disponible');
+ const blob=await window.INDUSTEC_PDF_TEXT_BLOB(editor);
+ await window.INDUSTEC_SAVE_BLOB(blob,filename,recordId);
+};
