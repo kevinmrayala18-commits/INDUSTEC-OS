@@ -76,5 +76,30 @@ document.addEventListener('click',e=>{
  const btn=e.target.closest?.('#report-save');
  if(btn)setTimeout(syncAfterSave,150);
 });
-window.OS09_SYNC={upload,download,syncAfterSave};
+
+async function uploadReportDocument(recordId,file){
+ const api=window.OS08_CLOUD;
+ if(!api?.hasSession())throw Error('Inicia sesión remota primero');
+ const ext=(file.name.split('.').pop()||'').toLowerCase();
+ if(!['pdf','docx'].includes(ext))throw Error('Selecciona un PDF o DOCX auténtico.');
+ if(file.size>20*1024*1024)throw Error('El archivo supera 20 MB.');
+ const p=await api.profile(),m=mapping(),regs=local(REG);
+ const r=regs.find(x=>String(x.id)===String(recordId));
+ if(!r)throw Error('Registro local no encontrado');
+ // Ensure the report and job are mapped before uploading its binary file.
+ await upload();
+ const current=mapping(),jobId=current['reg-job:'+r.id]||current['task:'+r.programacionId];
+ const reportId=current['report:'+r.id];
+ if(!jobId||!reportId)throw Error('Guarda el informe y sincronízalo antes de adjuntar documentos.');
+ const path=[p.organization_id,jobId,reportId,Date.now()+'-'+crypto.randomUUID()+'.'+ext].join('/');
+ const mime=ext==='pdf'?'application/pdf':'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+ await api.uploadFile('industec-informes',path,new Blob([file],{type:mime}));
+ const rows=await api.db('/technical_reports?id=eq.'+encodeURIComponent(reportId)+'&select=content');
+ const content=rows?.[0]?.content||{};
+ const files=Array.isArray(content.files)?content.files:[];
+ files.push({path,format:ext,name:file.name,size:file.size,uploadedAt:new Date().toISOString()});
+ await api.db('/technical_reports?id=eq.'+encodeURIComponent(reportId),{method:'PATCH',body:{content:{...content,files}}});
+ return 'Documento '+file.name+' almacenado en Supabase Storage.';
+}
+window.OS09_SYNC={upload,download,syncAfterSave,uploadReportDocument};
 })();
