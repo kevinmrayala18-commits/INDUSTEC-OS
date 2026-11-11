@@ -45,17 +45,53 @@ async function upload(){const api=window.OS08_CLOUD;if(!api?.hasSession())throw 
  }
  return `Enviados: ${jobs} trabajos, ${entries} etapas, ${images} fotografías y ${reports} informes nuevos. Los informes existentes se actualizaron.`;
 }
-async function download(){const api=window.OS08_CLOUD;if(!api?.hasSession())throw Error('Primero inicia sesión remota.');const p=await api.profile();
- const rows=await api.db('/job_entries?select=id,job_id,stage,payload&organization_id=eq.'+encodeURIComponent(p.organization_id)+'&order=created_at.asc&limit=1000');
- const m=mapping();let added=0;
- for(const [kind,key] of [['programacion',TASK],['registro',REG]]){const a=local(key),seen=new Set(a.map(x=>String(x.id)));
- for(const e of rows){const v=e.payload;if(v?.kind!==kind||!v.data||!v.localId)continue;
- const lid=String(v.localId);if(!seen.has(lid)){a.push(v.data);seen.add(lid);added++}
- if(kind==='programacion'){m['task:'+lid]=e.job_id;m['task-entry:'+lid]=e.id}else m['reg-entry:'+lid]=e.id;
+async function blobDataURL(blob){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob)})}
+async function download(){
+ const api=window.OS08_CLOUD;if(!api?.hasSession())throw Error('Primero inicia sesión remota.');
+ const p=await api.profile(),org=encodeURIComponent(p.organization_id);
+ const rows=await api.db('/job_entries?select=id,job_id,stage,payload&organization_id=eq.'+org+'&order=created_at.asc&limit=1000');
+ const m=mapping();let added=0,restoredPhotos=0,restoredReports=0,failedPhotos=0;
+ const entryToLocal=new Map(),jobToLocal=new Map();
+ for(const [kind,key] of [['programacion',TASK],['registro',REG]]){
+  const a=local(key),seen=new Set(a.map(x=>String(x.id)));
+  for(const e of rows){const v=e.payload;if(v?.kind!==kind||!v.data||v.localId==null)continue;
+   const lid=String(v.localId);if(!seen.has(lid)){a.push(v.data);seen.add(lid);added++}
+   if(kind==='programacion'){m['task:'+lid]=e.job_id;m['task-entry:'+lid]=e.id}
+   else {m['reg-entry:'+lid]=e.id;m['reg-job:'+lid]=e.job_id;entryToLocal.set(String(e.id),lid);jobToLocal.set(String(e.job_id),lid)}
+  }
+  localStorage.setItem(key,JSON.stringify(a));
  }
- localStorage.setItem(key,JSON.stringify(a));
+ // Las fotos se descargan del bucket privado, no solo de la tabla.
+ const pics=local(PHOTO),known=new Set(pics.map(x=>String(x.id)));
+ const evidence=await api.db('/evidence?select=id,job_id,entry_id,storage_path,caption,created_at&organization_id=eq.'+org+'&order=created_at.asc&limit=1000');
+ for(const ev of evidence){
+  if(!ev.storage_path)continue;
+  const recordId=entryToLocal.get(String(ev.entry_id))||jobToLocal.get(String(ev.job_id));
+  if(!recordId)continue;
+  const photoId='cloud-'+ev.id;
+  if(known.has(photoId)||Object.values(m).some(v=>String(v)===String(ev.id)&&pics.some(pic=>m['photo:'+pic.id]===ev.id)))continue;
+  try{
+   const blob=await api.downloadFile('industec-evidencias',ev.storage_path);
+   if(!blob.type.startsWith('image/'))throw Error('Archivo no es imagen');
+   const data=await blobDataURL(blob);
+   pics.push({id:photoId,registroId:recordId,data,nota:ev.caption||'',creadoEn:ev.created_at||new Date().toISOString()});
+   known.add(photoId);m['photo:'+photoId]=ev.id;restoredPhotos++;
+  }catch(err){failedPhotos++;console.warn('No se pudo recuperar evidencia',ev.id,err)}
  }
- saveMap(m);return `Recuperados ${added} registros nuevos. No se reemplazaron registros locales existentes.`;
+ localStorage.setItem(PHOTO,JSON.stringify(pics));
+ const drafts=(()=>{try{return JSON.parse(localStorage.getItem(DOC)||'{}')}catch{return {}}})();
+ const reports=await api.db('/technical_reports?select=id,job_id,content&organization_id=eq.'+org+'&order=created_at.desc&limit=1000');
+ for(const report of reports){
+  const rid=String(report.content?.localRecordId??jobToLocal.get(String(report.job_id))??'');
+  if(!rid||!local(REG).some(x=>String(x.id)===rid))continue;
+  m['report:'+rid]=report.id;
+  if(typeof report.content?.html==='string'&&report.content.html&&!drafts[rid]){
+   drafts[rid]=report.content.html;restoredReports++;
+  }
+ }
+ localStorage.setItem(DOC,JSON.stringify(drafts));
+ saveMap(m);
+ return 'Recuperados '+added+' registros, '+restoredPhotos+' fotografías y '+restoredReports+' informes editables. '+(failedPhotos?'No se pudieron descargar '+failedPhotos+' fotografías; revisa la conexión y permisos de Storage. ':'')+'Los datos locales existentes se conservaron. Los archivos PDF/DOCX adjuntos siguen en Storage y no se descargan automáticamente.';
 }
 // Sincronización del informe tras guardarlo localmente: conserva el borrador si no hay red.
 let saving=false;
