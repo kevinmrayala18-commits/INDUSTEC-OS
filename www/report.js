@@ -118,7 +118,7 @@ function report(){const items=getItems(),r=items.find(x=>String(x.id)===String(a
  ed().addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();r62Store()}});
  setView(localStorage.getItem('industec_v063_view')||'split');
  }
- function install(){if(typeof report!=='function')return;const original=report;report=function(...args){const result=original.apply(this,args);addRibbon();return result};if(ed())addRibbon()}
+ function install(){if(window.INDUSTEC_NEW_STUDIO)return;if(typeof report!=='function')return;const original=report;report=function(...args){const result=original.apply(this,args);addRibbon();return result};if(ed())addRibbon()}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();
 })();
 
@@ -133,6 +133,6 @@ function enhance(){
  const ribbon=document.getElementById('v63-ribbon');if(ribbon){const tab=ribbon.querySelector('.v63-tabs');if(tab&&!tab.querySelector('[data-v07-refresh]')){const b=document.createElement('button');b.type='button';b.dataset.v07Refresh='1';b.textContent='↻ Vista A4';b.title='Actualizar previsualización';b.onclick=()=>r62Preview();tab.appendChild(b)}}
  const imgs=editor.querySelectorAll('img');imgs.forEach(im=>{if(!im.complete)im.addEventListener('load',()=>r62Preview(),{once:true})});
 }
-function install(){if(typeof report!=='function')return;const old=report;report=function(...args){const result=old.apply(this,args);enhance();return result};enhance()}
+function install(){if(window.INDUSTEC_NEW_STUDIO)return;if(typeof report!=='function')return;const old=report;report=function(...args){const result=old.apply(this,args);enhance();return result};enhance()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();
 })();
