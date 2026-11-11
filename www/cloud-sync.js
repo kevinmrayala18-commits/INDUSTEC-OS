@@ -40,7 +40,7 @@ async function upload(){const api=window.OS08_CLOUD;if(!api?.hasSession())throw 
  const drafts=(()=>{try{return JSON.parse(localStorage.getItem(DOC)||'{}')}catch{return {}}})();
  for(const r of regs){if(!drafts[r.id])continue;const jobId=m['reg-job:'+r.id]||m['task:'+r.programacionId];if(!jobId)continue;
   const content={html:drafts[r.id],localRecordId:r.id,code:r.codigo||''};
-  if(m['report:'+r.id]){await api.db('/technical_reports?id=eq.'+encodeURIComponent(m['report:'+r.id]),{method:'PATCH',body:{content}});}
+  if(m['report:'+r.id]){const old=await api.db('/technical_reports?id=eq.'+encodeURIComponent(m['report:'+r.id])+'&select=content');const files=old?.[0]?.content?.files||[];await api.db('/technical_reports?id=eq.'+encodeURIComponent(m['report:'+r.id]),{method:'PATCH',body:{content:{...content,files}}});}
   else {const saved=await api.db('/technical_reports',{method:'POST',headers:{Prefer:'return=representation'},body:{organization_id:p.organization_id,job_id:jobId,content,status:'borrador',created_by:api.userId()}});if(saved?.[0]?.id){m['report:'+r.id]=saved[0].id;saveMap(m);reports++;}}
  }
  return `Enviados: ${jobs} trabajos, ${entries} etapas, ${images} fotografías y ${reports} informes nuevos. Los informes existentes se actualizaron.`;
