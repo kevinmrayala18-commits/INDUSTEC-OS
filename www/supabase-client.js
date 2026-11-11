@@ -63,6 +63,8 @@ async function restoreSession(){
  return restoreTask;
 }
 async function ensureSession(){
+ const local=window.INDUSTEC_AUTH?.getUser?.();
+ if(local&&local.role!=='Administrador')throw Error('La sesión de Supabase del Administrador no se puede usar desde un perfil local diferente.');
  if(!session)await restoreSession();
  if(!session)throw Error('Inicia sesión en Supabase desde Almacenamiento.');
  if(Date.now()>=expiresAt-60000)await renew(session.refresh_token);
