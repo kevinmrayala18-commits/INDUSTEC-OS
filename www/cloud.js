@@ -21,7 +21,52 @@ function open(){
  modal.querySelector('#os08-save-pref').onclick=()=>{const d=read();d.animation=modal.querySelector('#os08-animation').checked;localStorage.setItem(SETTINGS,JSON.stringify(d));alert('Preferencias guardadas')};
  modal.querySelector('#os08-users').onclick=()=>window.INDUSTEC_AUTH?.openUsers?.();
 
- modal.querySelector('#os08-remote-login').onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));try{await window.OS08_CLOUD.signIn(d.email,d.password);modal.querySelector('#os08-remote-state').textContent='Sesión Supabase iniciada.'}catch(err){alert(err.message)}};modal.querySelector('#os08-remote-logout').onclick=()=>{window.OS08_CLOUD.signOut();modal.querySelector('#os08-remote-state').textContent='Sesión remota cerrada.'};modal.querySelector('#os08-test').onclick=async()=>{try{const r=await window.OS08_CLOUD.test();modal.querySelector('#os08-remote-state').textContent=r}catch(err){alert(err.message)}};
+ async function refreshRemoteStatus(tryRestore=true){
+  const status=modal.querySelector('#os08-cloud-status'),detail=modal.querySelector('#os08-remote-state'),form=modal.querySelector('#os08-remote-login');
+  if(tryRestore&&!window.OS08_CLOUD?.hasSession()){
+   status.textContent='Comprobando sesión de Supabase…';
+   await window.OS08_CLOUD?.restoreSession?.();
+  }
+  if(window.OS08_CLOUD?.hasSession()){
+   form.hidden=true;
+   status.textContent='Sesión de Supabase recuperada. Comprobando acceso…';
+   try{
+    const p=await window.OS08_CLOUD.profile();
+    status.textContent='Supabase conectado · '+p.role+'. Los datos remotos están disponibles.';
+    const warn=window.OS08_CLOUD.persistenceWarning?.();
+    detail.textContent=warn||'Sesión remota activa: se renovará automáticamente al usar la aplicación.';
+   }catch(err){
+    status.textContent='Sesión guardada · no se pudo verificar la conexión.';
+    detail.textContent=err.message;
+   }
+  }else{
+   form.hidden=false;
+   status.textContent='Supabase desconectado. Los registros locales se conservan.';
+   detail.textContent='Inicia sesión una vez en esta APK para habilitar la reconexión automática.';
+  }
+ }
+ modal.querySelector('[data-tab="nube"]').addEventListener('click',()=>{void refreshRemoteStatus()});
+ void refreshRemoteStatus();
+ modal.querySelector('#os08-remote-login').onsubmit=async e=>{
+  e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+  const btn=e.target.querySelector('button[type="submit"],button:not([type])');
+  if(btn)btn.disabled=true;
+  try{
+   await window.OS08_CLOUD.signIn(d.email,d.password);
+   e.target.reset();
+   await refreshRemoteStatus(false);
+  }catch(err){modal.querySelector('#os08-remote-state').textContent=err.message}
+  finally{if(btn)btn.disabled=false}
+ };
+ modal.querySelector('#os08-remote-logout').onclick=async()=>{
+  await window.OS08_CLOUD.signOut();
+  await refreshRemoteStatus(false);
+  modal.querySelector('#os08-remote-state').textContent='Sesión remota cerrada. Para reconectar necesitarás iniciar sesión otra vez.';
+ };
+ modal.querySelector('#os08-test').onclick=async()=>{
+  try{const result=await window.OS08_CLOUD.test();await refreshRemoteStatus(false);modal.querySelector('#os08-remote-state').textContent=result}
+  catch(err){modal.querySelector('#os08-remote-state').textContent=err.message}
+ };
  modal.querySelector('#os08-provider-form').onsubmit=async e=>{e.preventDefault();const values=Object.fromEntries(new FormData(e.target));try{await window.OS08_CLOUD.addProvider(values);e.target.reset();await refreshProviders()}catch(err){alert(err.message)}};
  async function refreshProviders(){const target=modal.querySelector('#os08-provider-list'),status=modal.querySelector('#os08-provider-state');if(!window.OS08_CLOUD?.hasSession()){status.textContent='Inicia sesión en Supabase desde Almacenamiento para gestionar proveedores en la nube.';target.textContent='';return}try{const rows=await window.OS08_CLOUD.listProviders();status.textContent=rows.length+' proveedores registrados';target.innerHTML=rows.map(x=>`<article class="panel"><strong>${esc(x.name)}</strong> · ${esc(x.category||'Sin categoría')}<p>${esc(x.phone||'')} ${esc(x.email||'')}</p><p>${/^https?:\/\//i.test(x.website||'')?`<a href="${esc(x.website)}" target="_blank" rel="noopener noreferrer">Abrir catálogo o tienda</a>`:''}</p><p>${esc(x.notes||'')}</p><button type="button" class="btn secondary" data-del-provider="${esc(x.id)}">Eliminar</button></article>`).join('');target.querySelectorAll('[data-del-provider]').forEach(b=>b.onclick=async()=>{if(!confirm('¿Eliminar este proveedor?'))return;try{await window.OS08_CLOUD.deleteProvider(b.dataset.delProvider);refreshProviders()}catch(err){alert(err.message)}})}catch(err){status.textContent=err.message}}
  modal.querySelector('[data-tab="proveedores"]').addEventListener('click',refreshProviders);
