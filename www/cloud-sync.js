@@ -101,5 +101,9 @@ async function uploadReportDocument(recordId,file){
  await api.db('/technical_reports?id=eq.'+encodeURIComponent(reportId),{method:'PATCH',body:{content:{...content,files}}});
  return 'Documento '+file.name+' almacenado en Supabase Storage.';
 }
-window.OS09_SYNC={upload,download,syncAfterSave,uploadReportDocument};
+async function uploadGeneratedReportDocument(recordId,blob,name){
+ const file=new File([blob],name,{type:'application/pdf'});
+ return uploadReportDocument(recordId,file);
+}
+window.OS09_SYNC={upload,download,syncAfterSave,uploadReportDocument,uploadGeneratedReportDocument};
 })();
