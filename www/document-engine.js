@@ -1,11 +1,19 @@
-import {Document,Packer,Paragraph,TextRun,Table,TableRow,TableCell,WidthType,ImageRun,HeadingLevel,AlignmentType,Header} from 'docx';
+import {Document,Packer,Paragraph,TextRun,Table,TableRow,TableCell,WidthType,ImageRun,HeadingLevel,AlignmentType,Header,HorizontalPositionRelativeFrom,VerticalPositionRelativeFrom} from 'docx';
 import {jsPDF} from 'jspdf';
 const text=n=>n?.textContent||'';
-async function templateHeader(){
+async function templatePage(){
  const img=new Image();img.src='assets/plantilla-informe.png';
  await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject});
+ const canvas=document.createElement('canvas');canvas.width=794;canvas.height=1123;
+ const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,794,1123);
+ ctx.drawImage(img,0,0,794,1123);
+ return canvas.toDataURL('image/png');
+}
+async function templateHeader(){
+ const img=new Image();img.src=await templatePage();
+ await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject});
  const canvas=document.createElement('canvas');canvas.width=1200;canvas.height=310;
- const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,img.naturalWidth,img.naturalHeight*.26,0,0,1200,310);
+ const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,794,292,0,0,1200,310);
  return canvas.toDataURL('image/png');
 }
 
@@ -40,13 +48,21 @@ async function blocks(root){
  return out;
 }
 window.INDUSTEC_DOCX_BLOB=async function(editor){
- const children=await blocks(editor);let header;try{const data=await dataBytes(await templateHeader());header=new Header({children:[new Paragraph({children:[new ImageRun({data,type:'png',transformation:{width:515,height:133}})]})]})}catch(e){console.warn('Membrete no disponible',e)}
- const doc=new Document({sections:[{headers:header?{default:header}:undefined,properties:{page:{size:{width:11906,height:16838},margin:{top:3100,right:1400,bottom:1500,left:1400,header:0}}},children:children.length?children:[new Paragraph('Informe técnico')]}]});
+ const children=await blocks(editor);
+ let header;
+ try{
+  const data=await dataBytes(await templatePage());
+  header=new Header({children:[new Paragraph({children:[new ImageRun({
+   data,type:'png',transformation:{width:794,height:1123},
+   floating:{horizontalPosition:{relative:HorizontalPositionRelativeFrom.PAGE,offset:0},verticalPosition:{relative:VerticalPositionRelativeFrom.PAGE,offset:0},behindDocument:true,allowOverlap:true,lockAnchor:true}
+  })]})]});
+ }catch(e){console.warn('Plantilla de fondo no disponible',e)}
+ const doc=new Document({sections:[{headers:header?{default:header}:undefined,properties:{page:{size:{width:11906,height:16838},margin:{top:3100,right:1530,bottom:1740,left:1530,header:0}}},children:children.length?children:[new Paragraph('Informe técnico')]}]});
  return Packer.toBlob(doc);
 };
 window.INDUSTEC_PDF_TEXT_BLOB=async function(editor){
  const pdf=new jsPDF({unit:'mm',format:'a4',compress:true});
- let y=57;const left=26,maxWidth=158;const pageBottom=267;let letterhead;try{letterhead=await templateHeader()}catch(e){console.warn('Membrete no disponible',e)}const drawHeader=()=>{if(letterhead)pdf.addImage(letterhead,'PNG',0,0,210,54,undefined,'FAST')};drawHeader();
+ let y=57;const left=26,maxWidth=158;const pageBottom=267;let pageBackground;try{pageBackground=await templatePage()}catch(e){console.warn('Plantilla de fondo no disponible',e)}const drawHeader=()=>{if(pageBackground)pdf.addImage(pageBackground,'PNG',0,0,210,297,undefined,'FAST')};drawHeader();
  const addPage=()=>{pdf.addPage();drawHeader();y=57};
  const put=(str,size=10,bold=false)=>{
   pdf.setFont('helvetica',bold?'bold':'normal');pdf.setFontSize(size);
