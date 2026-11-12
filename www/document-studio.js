@@ -18,7 +18,10 @@ function focus(){
 }
 function localSave(){
  if(!r62Current||!$('r62-editor'))return false;
- const ok=r62Store();
+ const selectionMarks=[...$('r62-editor').querySelectorAll('.ds-img-selected')];
+ selectionMarks.forEach(x=>x.classList.remove('ds-img-selected'));
+ let ok=false;
+ try{ok=r62Store()}finally{selectionMarks.forEach(x=>x.classList.add('ds-img-selected'))}
  if(ok){const s=$('ds-status');if(s)s.textContent='Guardado en dispositivo';}
  return ok;
 }
