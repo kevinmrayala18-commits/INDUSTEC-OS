@@ -22,7 +22,7 @@ function localSave(){
  if(ok){const s=$('ds-status');if(s)s.textContent='Guardado en dispositivo';}
  return ok;
 }
-function mark(){const s=$('ds-status');if(s)s.textContent='Cambios sin guardar';clearTimeout(timer);timer=setTimeout(localSave,900)}
+function mark(){const s=$('ds-status');if(s)s.textContent='Cambios sin guardar';clearTimeout(timer);timer=setTimeout(localSave,900);requestAnimationFrame(refreshPages)}
 function insert(html){
  focus();
  document.execCommand('insertHTML',false,html);
@@ -48,14 +48,71 @@ function findText(replace=false){
  if(replace&&found)mark();
  if(!found)alert('No se encontró el texto.');
 }
+
+function pageHeight(){return window.matchMedia('(max-width:900px)').matches?1000:1123}
+function refreshPages(){
+ const editor=$('r62-editor');if(!editor)return;
+ const h=pageHeight(),topPadding=window.matchMedia('(max-width:900px)').matches?editor.clientWidth*.255:202;
+ for(const spacer of editor.querySelectorAll('.r62-manual-break')){
+  spacer.style.height='0px';
+  const y=spacer.getBoundingClientRect().top-editor.getBoundingClientRect().top;
+  const target=(Math.floor((y+2)/h)+1)*h+topPadding;
+  spacer.style.height=Math.max(24,Math.ceil(target-y))+'px';
+ }
+ const count=$('ds-page-count');if(count)count.textContent=String(Math.max(1,Math.ceil(editor.scrollHeight/h)));
+}
+function insertPage(){
+ const html='<div class="r62-manual-break" contenteditable="false" data-page-break="true"></div><p><br></p>';
+ insert(html);
+ requestAnimationFrame(refreshPages);
+}
+function importMode(){
+ return new Promise(resolve=>{
+  const dialog=document.createElement('dialog');dialog.className='ds-import-dialog';
+  dialog.innerHTML='<h3>Abrir un documento Word</h3><p>¿Qué deseas hacer con el DOCX? El informe actual se conserva como respaldo antes de realizar cambios.</p><div class="ds-import-choices"><button type="button" data-choice="append">Añadir al final</button><button type="button" data-choice="replace">Reemplazar contenido</button><button type="button" data-choice="cancel">Cancelar</button></div><small>Las fotografías, tablas y párrafos se importan. Los encabezados especiales y algunos diseños avanzados de Word pueden variar.</small>';
+  document.body.appendChild(dialog);
+  const finish=choice=>{try{dialog.close()}catch{}dialog.remove();resolve(choice)};
+  dialog.addEventListener('click',e=>{const button=e.target.closest('button[data-choice]');if(button)finish(button.dataset.choice)});
+  dialog.addEventListener('cancel',e=>{e.preventDefault();finish('cancel')});
+  dialog.showModal();
+ });
+}
+async function importDocx(file){
+ if(!file)return;
+ const status=$('ds-status');status.textContent='Abriendo documento Word…';
+ try{
+  const result=await window.INDUSTEC_IMPORT_DOCX(file);
+  const choice=await importMode();
+  if(choice==='cancel'){status.textContent='Importación cancelada';return}
+  const editor=$('r62-editor');
+  const previous=editor.innerHTML;
+  // Guardar una copia ANTES de importar para no perder el borrador del trabajo.
+  if(!localSave())throw new Error('No se pudo guardar el informe anterior. Importación cancelada.');
+  try{localStorage.setItem('industec_studio_backup_'+r62Current.id,previous)}
+  catch(e){throw new Error('No hay espacio para el respaldo local. Importación cancelada.')}
+  if(choice==='replace')editor.innerHTML=result.html;
+  else editor.insertAdjacentHTML('beforeend','<div class="r62-manual-break" contenteditable="false" data-page-break="true"></div><p><br></p>'+result.html);
+  mark();refreshPages();
+  if(!localSave()){
+   editor.innerHTML=previous;localSave();
+   throw new Error('No se pudo guardar el documento importado. Se restauró el borrador anterior.');
+  }
+  status.textContent='DOCX abierto · '+result.photos+' fotografía(s) · guardado local';
+  if(result.warnings.length)console.warn('Conversión DOCX, ajustes posibles:',result.warnings);
+ }catch(err){
+  status.textContent='Importación no completada';
+  alert('No se pudo abrir el DOCX: '+(err?.message||err));
+ }
+}
+
 function toolbar(){
  const group=$('ds-tools');if(!group)return;
  const tabs={
   'Inicio':[['Fuente','font',null],['Tamaño','size',null],['B','bold'],['I','italic'],['U','underline'],['• Lista','insertUnorderedList'],['1. Lista','insertOrderedList'],['Izquierda','justifyLeft'],['Centrar','justifyCenter'],['Justificar','justifyFull'],['↶','undo'],['↷','redo']],
-  'Insertar':[['Fotografías del trabajo','evidence'],['Añadir imagen','photo'],['Tabla','table'],['Título','heading'],['Apartado','section'],['Salto de página','break'],['Línea','rule']],
+  'Insertar':[['Fotografías del trabajo','evidence'],['Añadir imagen','photo'],['Tabla','table'],['Título','heading'],['Apartado','section'],['Nueva hoja','break'],['Línea','rule']],
   'Formato':[['Párrafo','p'],['Título 1','h1'],['Título 2','h2'],['Subtítulo','h3'],['Interlineado','spacing'],['Limpiar formato','removeFormat']],
   'Revisar':[['Buscar','find'],['Reemplazar','replace'],['Contar palabras','count']],
-  'Archivo':[['Guardar','save'],['Word .docx','word'],['PDF','pdf'],['Restaurar plantilla','template']]
+  'Archivo':[['Guardar','save'],['Abrir DOCX','import'],['Nueva hoja','break'],['Word .docx','word'],['PDF','pdf'],['Restaurar plantilla','template']]
  };
  const button=(name,action)=>{
   const b=document.createElement('button');b.type='button';b.className='ds-tool';b.textContent=name;
@@ -67,7 +124,8 @@ function toolbar(){
    else if(action==='photo')$('ds-file').click();
    else if(action==='evidence')addEvidence();
    else if(action==='table'){const n=Math.max(1,Math.min(15,Number(prompt('Filas:','4'))||4)),c=Math.max(1,Math.min(8,Number(prompt('Columnas:','3'))||3));insert('<table><tbody>'+Array.from({length:n},(_,i)=>'<tr>'+Array.from({length:c},()=>i===0?'<th>Encabezado</th>':'<td>Dato</td>').join('')+'</tr>').join('')+'</tbody></table><p><br></p>')}
-   else if(action==='break')insert('<div class="r62-manual-break" contenteditable="false">SALTO DE PÁGINA</div><p><br></p>');
+   else if(action==='break')insertPage();
+   else if(action==='import')$('ds-import').click();
    else if(action==='rule')insert('<hr><p><br></p>');
    else if(action==='save')void saveCloud();
    else if(action==='word')void exportDocument('word');
@@ -145,13 +203,16 @@ function studio(){
  if(!r){shell(heading('Informe técnico','Crea primero un registro técnico para redactar el informe.'));return}
  r62Current=r;activeReport=r.id;
  const drafts=r62All(),initial=drafts[r.id]||r62Initial(r);
- shell('<div class="ds-app"><section class="ds-top"><div class="ds-title"><div><span class="ds-overline">INDUSTEC DOCUMENT STUDIO</span><h2>Informe técnico</h2><span class="ds-subtitle">Editor único · Documento A4 institucional</span></div><span id="ds-status" class="ds-save-state" role="status">Borrador local</span></div><div class="ds-toolbar-head"><label class="ds-job">Trabajo asociado<select id="ds-pick">'+items.map(v=>'<option value="'+safe(v.id)+'" '+(String(v.id)===String(r.id)?'selected':'')+'>'+safe(v.codigo)+' · '+safe(v.cliente)+'</option>').join('')+'</select></label><div class="ds-action-row"><button type="button" class="ds-button ds-primary" id="ds-save">Guardar</button><button type="button" class="ds-button" id="ds-word">Word .docx</button><button type="button" class="ds-button" id="ds-pdf">PDF</button></div></div><div class="ds-tabs" role="tablist">'+['Archivo','Inicio','Insertar','Formato','Revisar'].map(name=>'<button type="button" class="ds-tab" role="tab" data-tab="'+name+'">'+name+'</button>').join('')+'</div><div class="ds-tools" id="ds-tools"></div></section><div class="ds-workspace"><div class="ds-surface"><div class="ds-paper-head"><span>FORMATO A4 · INDUSTEC AJ</span><span>Edición directa</span></div><article id="r62-editor" class="ds-paper r62-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Contenido editable del informe técnico" spellcheck="true">'+initial+'</article><div class="ds-paper-foot">Tus cambios se guardan localmente. El archivo Word/PDF se genera desde este documento.</div></div></div><input type="file" id="ds-file" accept="image/*" hidden><span id="r62-status" hidden></span></div>');
+ shell('<div class="ds-app"><section class="ds-top"><div class="ds-title"><div><span class="ds-overline">INDUSTEC DOCUMENT STUDIO</span><h2>Informe técnico</h2><span class="ds-subtitle">Editor único · Documento A4 institucional</span></div><span id="ds-status" class="ds-save-state" role="status">Borrador local</span></div><div class="ds-toolbar-head"><label class="ds-job">Trabajo asociado<select id="ds-pick">'+items.map(v=>'<option value="'+safe(v.id)+'" '+(String(v.id)===String(r.id)?'selected':'')+'>'+safe(v.codigo)+' · '+safe(v.cliente)+'</option>').join('')+'</select></label><div class="ds-action-row"><button type="button" class="ds-button" id="ds-import-open">Abrir DOCX</button><button type="button" class="ds-button" id="ds-add-page">+ Nueva hoja</button><button type="button" class="ds-button ds-primary" id="ds-save">Guardar</button><button type="button" class="ds-button" id="ds-word">Word .docx</button><button type="button" class="ds-button" id="ds-pdf">PDF</button></div></div><div class="ds-tabs" role="tablist">'+['Archivo','Inicio','Insertar','Formato','Revisar'].map(name=>'<button type="button" class="ds-tab" role="tab" data-tab="'+name+'">'+name+'</button>').join('')+'</div><div class="ds-tools" id="ds-tools"></div></section><div class="ds-workspace"><div class="ds-surface"><div class="ds-paper-head"><span>FORMATO A4 · INDUSTEC AJ</span><span>Edición directa · <span id="ds-page-count">1</span> hoja(s)</span></div><article id="r62-editor" class="ds-paper r62-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Contenido editable del informe técnico" spellcheck="true">'+initial+'</article><div class="ds-paper-foot">Tus cambios se guardan localmente. El archivo Word/PDF se genera desde este documento.</div></div></div><input type="file" id="ds-file" accept="image/*" hidden><input type="file" id="ds-import" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden><span id="r62-status" hidden></span></div>');
  const editor=$('r62-editor');editor.addEventListener('input',mark);editor.addEventListener('keyup',selection);editor.addEventListener('mouseup',selection);editor.addEventListener('touchend',selection);editor.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();void saveCloud()}});
  $('ds-pick').onchange=e=>{localSave();activeReport=e.target.value;studio()};
+ $('ds-add-page').onclick=insertPage; $('ds-import-open').onclick=()=>$('ds-import').click();
+ $('ds-import').onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(file)await importDocx(file)};
  $('ds-save').onclick=()=>void saveCloud();$('ds-word').onclick=()=>void exportDocument('word');$('ds-pdf').onclick=()=>void exportDocument('pdf');
  $('ds-file').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{const src=await compressPhoto(file);insert('<figure class="r62-photo"><img src="'+src+'" alt="Foto del trabajo"><figcaption>Escribe la descripción de esta fotografía</figcaption></figure><p><br></p>')}catch(err){alert('No se pudo insertar la fotografía.')}e.target.value=''};
  editor.querySelectorAll('img').forEach(img=>img.addEventListener('load',()=>{}, {once:true}));
  toolbar();
+ requestAnimationFrame(refreshPages);
 }
 report=studio;
 window.INDUSTEC_DOCUMENT_STUDIO={open:studio,save:localSave};
