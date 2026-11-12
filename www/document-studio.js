@@ -112,7 +112,7 @@ function toolbar(){
   'Insertar':[['Fotografías del trabajo','evidence'],['Añadir imagen','photo'],['Tabla','table'],['Título','heading'],['Apartado','section'],['Nueva hoja','break'],['Línea','rule']],
   'Formato':[['Párrafo','p'],['Título 1','h1'],['Título 2','h2'],['Subtítulo','h3'],['Interlineado','spacing'],['Limpiar formato','removeFormat']],
   'Revisar':[['Buscar','find'],['Reemplazar','replace'],['Contar palabras','count']],
-  'Archivo':[['Guardar','save'],['Abrir DOCX','import'],['Nueva hoja','break'],['Word .docx','word'],['PDF','pdf'],['Restaurar plantilla','template']]
+  'Archivo':[['Guardar','save'],['Abrir DOCX','import'],['Nueva hoja','break'],['Word .docx','word'],['PDF','pdf'],['Restaurar plantilla','template'],['Recuperar respaldo','backup']]
  };
  const button=(name,action)=>{
   const b=document.createElement('button');b.type='button';b.className='ds-tool';b.textContent=name;
@@ -131,6 +131,7 @@ function toolbar(){
    else if(action==='word')void exportDocument('word');
    else if(action==='pdf')void exportDocument('pdf');
    else if(action==='template')restoreTemplate();
+   else if(action==='backup')restoreImportBackup();
    else if(action==='find')findText();
    else if(action==='replace')findText(true);
    else if(action==='count'){const t=$('r62-editor').innerText.trim();alert((t?t.split(/\s+/).length:0)+' palabras')}
@@ -163,6 +164,16 @@ function addEvidence(){
  if(!pending.length){alert(list.length?'Las fotografías del trabajo ya están incluidas.':'Este trabajo todavía no tiene fotografías registradas.');return}
  const items=pending.map(p=>'<figure class="r62-photo"><img src="'+p.data+'" alt="Evidencia del servicio"><figcaption>'+safe(p.nota||'Fotografía del servicio')+'</figcaption></figure>').join('');
  insert('<h2>FOTOGRAFÍAS ADICIONALES</h2>'+items+'<p><br></p>');
+}
+function restoreImportBackup(){
+ if(!r62Current)return;
+ const key='industec_studio_backup_'+r62Current.id;
+ const backup=localStorage.getItem(key);
+ if(!backup){alert('No existe un respaldo anterior de este informe.');return}
+ if(!confirm('¿Recuperar el contenido anterior a la importación? Se intercambiará con el borrador actual para poder deshacer.'))return;
+ const editor=$('r62-editor'),current=editor.innerHTML;
+ try{localStorage.setItem(key,current)}catch(e){alert('No hay espacio para conservar el borrador actual.');return}
+ editor.innerHTML=backup;mark();localSave();refreshPages();
 }
 function restoreTemplate(){
  if(!r62Current)return;
