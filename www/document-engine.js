@@ -78,11 +78,24 @@ async function contentBlocks(root){
   if(tag==='table'){
    const trs=[...el.querySelectorAll('tr')];
    if(trs.length){
-    const rows=trs.map(tr=>new TableRow({children:[...tr.children].filter(x=>/^(TD|TH)$/.test(x.tagName)).map(cell=>new TableCell({
-      columnSpan:Math.max(1,Math.min(8,Number(cell.getAttribute('colspan'))||1)),
-      children:[new Paragraph({children:runs(cell,{bold:cell.tagName==='TH'}),spacing:{after:55}})]
-    }))}));
-    if(rows.every(row=>row.children?.length!==0))out.push(new Table({rows,width:{size:100,type:WidthType.PERCENTAGE}}));
+    const rows=[];
+    for(const tr of trs){
+     const cells=[];
+     for(const cell of [...tr.children].filter(x=>/^(TD|TH)$/.test(x.tagName))){
+      const children=runs(cell,{bold:cell.tagName==='TH'});
+      for(const image of cell.querySelectorAll('img'))try{
+       const pic=await imageForExport(image);
+       const factor=Math.min(1,120/pic.width,90/pic.height);
+       children.push(new ImageRun({data:pic.data,type:pic.kind,transformation:{width:Math.round(pic.width*factor),height:Math.round(pic.height*factor)}}));
+      }catch(e){children.push(new TextRun('[Fotografía no disponible]'))}
+      cells.push(new TableCell({
+       columnSpan:Math.max(1,Math.min(8,Number(cell.getAttribute('colspan'))||1)),
+       children:[new Paragraph({children,spacing:{after:55}})]
+      }));
+     }
+     if(cells.length)rows.push(new TableRow({children:cells}));
+    }
+    if(rows.length)out.push(new Table({rows,width:{size:100,type:WidthType.PERCENTAGE}}));
    }
    return;
   }
