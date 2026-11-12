@@ -112,6 +112,7 @@ function applyMode(mode){
  }
  fig.dataset.dsLayout=mode;
  setPresentation(fig);
+ if(![...editor.querySelectorAll('figure[data-ds-layout]')].some(x=>freeMode(x.dataset.dsLayout)))editor.style.minHeight='';
  drawToolbar();
  emitChange();
 }
@@ -160,7 +161,7 @@ async function rotatePicture(){
   const ctx=canvas.getContext('2d');ctx.translate(h,0);ctx.rotate(Math.PI/2);
   ctx.drawImage(original,0,0,w,h);
   img.src=outputPicture(canvas,img.src);
-  img.onload=()=>{setPresentation(selected);emitChange()};
+  const updated=selected;img.onload=()=>{if(updated?.isConnected){setPresentation(updated);emitChange()}};
  }catch(e){alert(e.message)}
 }
 async function cropPicture(){
@@ -202,7 +203,7 @@ async function cropPicture(){
    canvas.width=Math.max(1,Math.round(cw*factor));canvas.height=Math.max(1,Math.round(ch*factor));
    canvas.getContext('2d').drawImage(source,sx,sy,cw,ch,0,0,canvas.width,canvas.height);
    img.src=outputPicture(canvas,img.src);
-   img.onload=()=>{if(selected){setPresentation(selected);emitChange()}};
+   const updated=selected;img.onload=()=>{if(updated?.isConnected){setPresentation(updated);emitChange()}};
   }
   dialog.close();dialog.remove();
  });
