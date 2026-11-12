@@ -66,3 +66,33 @@
  .ds-app .ds-paper figure{width:100%;margin:8px 0}.ds-app .ds-paper figure img{height:auto;max-height:260px}
  .ds-paper-head{font-size:9px;letter-spacing:0}
 }
+
+
+/* Document Studio 1.1: páginas y selector para importar Word */
+.ds-app .ds-paper .r62-manual-break{
+ display:block!important;position:relative;box-sizing:border-box!important;
+ border:0!important;border-radius:0!important;background:transparent!important;
+ margin:0!important;padding:0!important;outline:0!important;clear:both;
+ min-height:0!important;pointer-events:none;user-select:none;
+}
+.ds-app .ds-paper .r62-manual-break::before{
+ content:"FIN DE HOJA · CONTINÚA EN LA SIGUIENTE";
+ display:block;position:absolute;top:9px;left:0;right:0;
+ border-top:1px dashed #95b3c5;color:#4b7186;
+ font:600 9px/1.5 Arial, sans-serif;letter-spacing:.09em;
+ text-align:center;padding-top:5px;opacity:.76;
+}
+.ds-import-dialog{
+ width:min(94vw,520px);max-width:520px;border:1px solid #d5e1ea;
+ border-radius:18px;padding:25px;color:#193c52;background:#fff;
+ box-shadow:0 23px 75px #0b2b4477;
+}
+.ds-import-dialog::backdrop{background:rgba(10,34,53,.5)}
+.ds-import-dialog h3{margin:0 0 8px;font:750 20px/1.3 Arial,sans-serif}
+.ds-import-dialog p{font-size:14px;line-height:1.5}
+.ds-import-dialog small{display:block;color:#617789;line-height:1.5;margin-top:16px}
+.ds-import-choices{display:flex;gap:9px;flex-wrap:wrap;margin-top:18px}
+.ds-import-choices button{border:1px solid #cddce7;background:#f6f9fb;color:#174764;padding:12px 15px;border-radius:10px;font-weight:700;cursor:pointer}
+.ds-import-choices button[data-choice="append"]{background:#075d87;color:#fff;border-color:#075d87}
+.ds-import-choices button:hover{filter:brightness(.96)}
+@media(max-width:680px){.ds-import-choices{flex-direction:column}.ds-import-choices button{width:100%}}
