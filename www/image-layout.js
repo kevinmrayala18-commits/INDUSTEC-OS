@@ -305,6 +305,12 @@ function mount(){
  imageTab.hidden=!e.querySelector('figure img');
  bar?.append(imageTab);
  imageTab.onclick=()=>{if(!selected){const first=e.querySelector('figure:has(img)');if(first)choose(first)}else drawToolbar()};
+ e.addEventListener('pointerdown',ev=>{
+  if(selected&&!ev.target.closest?.('figure img')){
+   selected.classList.remove('ds-img-selected');
+   selected=null;
+  }
+ });
  e.addEventListener('click',ev=>{
   const img=ev.target.closest?.('img');
   if(!img||!e.contains(img))return;
