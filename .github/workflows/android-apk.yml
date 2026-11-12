@@ -24,6 +24,10 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
       - name: Instalar dependencias
         run: npm install --no-audit --no-fund
+      - name: Preparar plantilla institucional limpia A4
+        run: |
+          python -m pip install --quiet Pillow
+          python scripts/prepare-template.py
       - name: Compilar almacenamiento seguro de sesión
         run: npx esbuild www/secure-session.js --bundle --minify --format=iife --platform=browser --outfile=www/vendor-secure-session.js
       - name: Compilar motor DOCX y PDF offline
