@@ -223,6 +223,7 @@ function studio(){
  $('ds-file').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{const src=await compressPhoto(file);insert('<figure class="r62-photo"><img src="'+src+'" alt="Foto del trabajo"><figcaption>Escribe la descripción de esta fotografía</figcaption></figure><p><br></p>')}catch(err){alert('No se pudo insertar la fotografía.')}e.target.value=''};
  editor.querySelectorAll('img').forEach(img=>img.addEventListener('load',()=>{}, {once:true}));
  toolbar();
+ window.INDUSTEC_IMAGE_LAYOUT?.mount?.();
  requestAnimationFrame(refreshPages);
 }
 report=studio;
