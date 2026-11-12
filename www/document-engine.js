@@ -1,5 +1,5 @@
 /* INDUSTEC OS: exportación OOXML / PDF A4, texto seleccionable y páginas nuevas. */
-import {Document,Packer,Paragraph,TextRun,Table,TableRow,TableCell,WidthType,ImageRun,HeadingLevel,AlignmentType,Header,HorizontalPositionRelativeFrom,VerticalPositionRelativeFrom} from 'docx';
+import {Document,Packer,Paragraph,TextRun,Table,TableRow,TableCell,WidthType,ImageRun,HeadingLevel,AlignmentType,Header,HorizontalPositionRelativeFrom,VerticalPositionRelativeFrom,HorizontalPositionAlign,TextWrappingType,TextWrappingSide} from 'docx';
 import {jsPDF} from 'jspdf';
 const plain=node=>node?.textContent||'';
 const blobBytes=async src=>new Uint8Array(await(await fetch(src)).arrayBuffer());
@@ -69,6 +69,46 @@ async function imageForExport(img){
  const factor=Math.min(1,460/naturalW,275/naturalH);
  return {data,kind,width:Math.max(24,Math.round(naturalW*factor)),height:Math.max(24,Math.round(naturalH*factor)),src};
 }
+
+/* Formatos de fotografía compatibles con OOXML de Word y WPS. */
+function pictureSize(img,pic){
+ const fig=img.closest('figure');
+ const raw=Number(fig?.dataset.dsWidthMm);
+ if(!Number.isFinite(raw)||raw<=0)return {width:pic.width,height:pic.height};
+ const targetMm=Math.max(25,Math.min(165,raw));
+ const width=Math.round(targetMm*96/25.4);
+ return {width,height:Math.max(20,Math.round(width*pic.height/pic.width))};
+}
+function wordImageOptions(img,pic){
+ const fig=img.closest('figure'),mode=fig?.dataset.dsLayout||'inline';
+ const sz=pictureSize(img,pic);
+ const options={data:pic.data,type:pic.kind,transformation:sz};
+ const floating=['front','behind','square-left','square-right','tight-left','tight-right','through-left','through-right'].includes(mode);
+ if(!floating)return options;
+ if(mode==='front'||mode==='behind'){
+  const widthMm=Number(fig?.dataset.dsWidthMm)||80;
+  const x=Math.max(0,Math.min(210-widthMm,Number(fig?.dataset.dsX)||26));
+  const y=Math.max(0,Math.min(297,Number(fig?.dataset.dsY)||70));
+  options.floating={
+   horizontalPosition:{relative:HorizontalPositionRelativeFrom.PAGE,offset:Math.round(x*36000)},
+   verticalPosition:{relative:VerticalPositionRelativeFrom.PAGE,offset:Math.round(y*36000)},
+   allowOverlap:true,lockAnchor:false,behindDocument:mode==='behind',
+   wrap:{type:TextWrappingType.NONE},zIndex:mode==='behind'?1:100
+  };
+  return options;
+ }
+ const left=mode.endsWith('-left');
+ const type=mode.startsWith('square')?TextWrappingType.SQUARE:mode.startsWith('tight')?TextWrappingType.TIGHT:TextWrappingType.THROUGH;
+ options.floating={
+  horizontalPosition:{relative:HorizontalPositionRelativeFrom.MARGIN,align:left?HorizontalPositionAlign.LEFT:HorizontalPositionAlign.RIGHT},
+  verticalPosition:{relative:VerticalPositionRelativeFrom.PARAGRAPH,offset:0},
+  wrap:{type,side:left?TextWrappingSide.RIGHT:TextWrappingSide.LEFT},
+  margins:{top:36000,bottom:36000,left:72000,right:72000},
+  allowOverlap:false,behindDocument:false
+ };
+ return options;
+}
+
 async function contentBlocks(root){
  const out=[];
  async function add(el){
@@ -103,7 +143,7 @@ async function contentBlocks(root){
    const image=tag==='img'?el:el.querySelector('img');
    if(image)try{
     const pic=await imageForExport(image);
-    out.push(new Paragraph({children:[new ImageRun({data:pic.data,type:pic.kind,transformation:{width:pic.width,height:pic.height}})],alignment:AlignmentType.CENTER,spacing:{before:80,after:60}}));
+    out.push(new Paragraph({children:[new ImageRun(wordImageOptions(image,pic))],alignment:AlignmentType.CENTER,spacing:{before:80,after:60}}));
    }catch(error){out.push(new Paragraph('Fotografía no disponible'))}
    if(tag==='figure'&&el.querySelector('figcaption'))out.push(new Paragraph({children:runs(el.querySelector('figcaption')),alignment:AlignmentType.CENTER,spacing:{after:130}}));
    return;
