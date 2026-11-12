@@ -226,9 +226,9 @@ function mount(){
  selected=null;editor=e;
  const bar=document.querySelector('.ds-tabs');
  imageTab=element('button',{type:'button',className:'ds-tab ds-image-tab','data-tab':'Imagen',role:'tab'},'Imagen');
- imageTab.hidden=true;
+ imageTab.hidden=!e.querySelector('figure img');
  bar?.append(imageTab);
- imageTab.onclick=drawToolbar;
+ imageTab.onclick=()=>{if(!selected){const first=e.querySelector('figure:has(img)');if(first)choose(first)}else drawToolbar()};
  e.addEventListener('click',ev=>{
   const img=ev.target.closest?.('img');
   if(!img||!e.contains(img))return;
