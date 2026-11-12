@@ -96,3 +96,33 @@
 .ds-import-choices button[data-choice="append"]{background:#075d87;color:#fff;border-color:#075d87}
 .ds-import-choices button:hover{filter:brightness(.96)}
 @media(max-width:680px){.ds-import-choices{flex-direction:column}.ds-import-choices button{width:100%}}
+
+
+/* INDUSTEC Document Studio - edición de imágenes tipo Word (v0.9 beta) */
+.ds-app .ds-paper.r62-editor{position:relative!important;isolation:isolate}
+.ds-app .ds-paper.r62-editor > :not(figure):not(.r62-manual-break){position:relative;z-index:1}
+.ds-app .ds-paper figure.ds-editable-photo{box-sizing:border-box!important;vertical-align:top;max-width:none!important;min-width:20px;transition:outline-color .12s}
+.ds-app .ds-paper figure.ds-editable-photo img{
+ display:block!important;width:100%!important;height:auto!important;max-width:100%!important;max-height:none!important;
+ object-fit:contain!important;user-select:none;-webkit-user-drag:none;border-radius:5px
+}
+.ds-app .ds-paper figure.ds-editable-photo.ds-img-floating{margin:0!important;float:none!important;clear:none!important}
+.ds-app .ds-paper figure.ds-img-floating img{touch-action:none;cursor:grab}
+.ds-app .ds-paper figure.ds-img-selected{outline:3px solid #2792d8!important;outline-offset:3px;box-shadow:0 0 0 6px #2792d826}
+.ds-app .ds-paper figure.ds-img-behind{z-index:0}
+.ds-app .ds-paper figure.ds-img-behind:not(.ds-img-selected){pointer-events:none}
+.ds-app .ds-paper figure.ds-img-behind.ds-img-selected{z-index:4!important}
+.ds-image-tab:not([hidden]){color:#08638b;background:#e8f4fa}
+.ds-image-tab[hidden]{display:none!important}
+.ds-tools .ds-wrap-select{max-width:230px;min-width:195px}
+.ds-tools .ds-image-list{max-width:170px}
+.ds-photo-size{display:inline-flex;gap:7px;align-items:center;color:#264d63;font-size:12px;white-space:nowrap}
+.ds-photo-size input{width:100px;accent-color:#08638b}
+.ds-image-coordinates{display:inline-flex;flex-wrap:wrap;gap:5px;align-items:center;color:#35546b;font-size:12px}
+.ds-image-coordinates input{width:53px;min-height:35px;border:1px solid #d1e0e9;border-radius:6px;padding:4px 5px;color:#174564}
+.ds-image-caption{color:#517589;font-size:11px;flex:1 1 130px}
+@media(max-width:680px){
+ .ds-tools .ds-wrap-select{min-width:170px}
+ .ds-photo-size input{width:83px}
+ .ds-image-coordinates{min-width:310px}
+}
