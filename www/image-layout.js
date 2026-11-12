@@ -139,6 +139,77 @@ function element(tag,attrs={},txt){
  if(txt!==undefined)el.textContent=txt;
  return el;
 }
+
+/* Transformaciones sobre la copia del informe; la evidencia original no se modifica. */
+async function loadPicture(src){
+ return new Promise((resolve,reject)=>{
+  const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error('No se pudo leer la fotografía'));img.src=src;
+ });
+}
+function outputPicture(canvas,src){
+ return canvas.toDataURL(/^data:image\/png/i.test(src)?'image/png':'image/jpeg',.89);
+}
+async function rotatePicture(){
+ if(!selected)return;
+ const img=selected.querySelector('img');
+ try{
+  const original=await loadPicture(img.src);
+  const ratio=Math.min(1,1500/Math.max(original.naturalWidth,original.naturalHeight));
+  const w=Math.round(original.naturalWidth*ratio),h=Math.round(original.naturalHeight*ratio);
+  const canvas=document.createElement('canvas');canvas.width=h;canvas.height=w;
+  const ctx=canvas.getContext('2d');ctx.translate(h,0);ctx.rotate(Math.PI/2);
+  ctx.drawImage(original,0,0,w,h);
+  img.src=outputPicture(canvas,img.src);
+  img.onload=()=>{setPresentation(selected);emitChange()};
+ }catch(e){alert(e.message)}
+}
+async function cropPicture(){
+ if(!selected)return;
+ const img=selected.querySelector('img');let source;
+ try{source=await loadPicture(img.src)}catch(e){alert(e.message);return}
+ const dialog=element('dialog',{className:'ds-image-crop'});
+ dialog.innerHTML='<h3>Recortar fotografía</h3><p>Ajusta cuánto deseas eliminar de cada borde. La foto original del registro se conserva.</p><canvas aria-label="Vista previa del recorte"></canvas><div class="ds-crop-controls"></div><div class="ds-crop-actions"><button type="button" data-crop="cancel">Cancelar</button><button type="button" data-crop="apply">Aplicar recorte</button></div>';
+ document.body.append(dialog);
+ const state={left:0,right:0,top:0,bottom:0};
+ const fields=[['left','Izquierda'],['right','Derecha'],['top','Arriba'],['bottom','Abajo']];
+ const container=dialog.querySelector('.ds-crop-controls'),preview=dialog.querySelector('canvas');
+ function renderPreview(){
+  const sw=source.naturalWidth,sh=source.naturalHeight;
+  const sx=sw*state.left/100,sy=sh*state.top/100;
+  const cw=sw*(100-state.left-state.right)/100,ch=sh*(100-state.top-state.bottom)/100;
+  const zoom=Math.min(1,380/cw,250/ch);
+  preview.width=Math.max(1,Math.round(cw*zoom));
+  preview.height=Math.max(1,Math.round(ch*zoom));
+  preview.getContext('2d').drawImage(source,sx,sy,cw,ch,0,0,preview.width,preview.height);
+ }
+ for(const [key,label] of fields){
+  const line=element('label',{},label+' ');
+  const value=element('span',{},'0 %');
+  const slider=element('input',{type:'range',min:'0',max:'45',value:'0',step:'1'});
+  slider.oninput=()=>{state[key]=Number(slider.value);value.textContent=slider.value+' %';renderPreview()};
+  line.append(slider,value);container.append(line);
+ }
+ renderPreview();
+ dialog.addEventListener('click',e=>{
+  const action=e.target.closest('button[data-crop]')?.dataset.crop;
+  if(!action)return;
+  if(action==='apply'){
+   const sw=source.naturalWidth,sh=source.naturalHeight;
+   const sx=sw*state.left/100,sy=sh*state.top/100;
+   const cw=sw*(100-state.left-state.right)/100,ch=sh*(100-state.top-state.bottom)/100;
+   const factor=Math.min(1,1600/cw,1400/ch);
+   const canvas=document.createElement('canvas');
+   canvas.width=Math.max(1,Math.round(cw*factor));canvas.height=Math.max(1,Math.round(ch*factor));
+   canvas.getContext('2d').drawImage(source,sx,sy,cw,ch,0,0,canvas.width,canvas.height);
+   img.src=outputPicture(canvas,img.src);
+   img.onload=()=>{if(selected){setPresentation(selected);emitChange()}};
+  }
+  dialog.close();dialog.remove();
+ });
+ dialog.addEventListener('cancel',()=>dialog.remove());
+ dialog.showModal();
+}
+
 function drawToolbar(){
  if(!selected||!editor?.contains(selected))return;
  const group=$('ds-tools');if(!group)return;
@@ -169,6 +240,10 @@ function drawToolbar(){
  group.append(modes);
  const move=element('button',{type:'button',className:'ds-tool'},'Mover libremente');
  move.onclick=()=>applyMode('front');group.append(move);
+ const crop=element('button',{type:'button',className:'ds-tool'},'Recortar');
+ crop.onclick=()=>void cropPicture();group.append(crop);
+ const rotate=element('button',{type:'button',className:'ds-tool'},'Girar 90°');
+ rotate.onclick=()=>void rotatePicture();group.append(rotate);
  const label=element('label',{className:'ds-photo-size'},'Tamaño ');
  const input=element('input',{type:'range',min:'25',max:'165',step:'5','aria-label':'Ancho de la imagen'});
  input.value=String(dimensions(selected).width);
