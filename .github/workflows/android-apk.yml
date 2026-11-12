@@ -33,6 +33,8 @@ jobs:
           python scripts/prepare-template.py
       - name: Compilar almacenamiento seguro de sesión
         run: npx esbuild www/secure-session.js --bundle --minify --format=iife --platform=browser --outfile=www/vendor-secure-session.js
+      - name: Incluir importador DOCX offline
+        run: cp node_modules/mammoth/mammoth.browser.min.js www/vendor-mammoth.js
       - name: Compilar motor DOCX y PDF offline
         run: npx esbuild www/document-engine.js --bundle --minify --format=iife --platform=browser --outfile=www/vendor-documents.js
       - name: Preparar generador PDF offline
