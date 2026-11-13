@@ -1,16 +1,16 @@
 /* INDUSTEC OS v0.9 Beta: sincronización manual no destructiva de programación y registros.
    Incluye fotografías e informes HTML; archivos PDF/DOCX requieren exportación independiente. */
 (()=>{'use strict';
-const TASK='industec_os_v02_tareas',REG='industec_os_v01_inspecciones',PHOTO='industec_os_v05_fotos',DOC='industec_os_v062_documents';
+const TASK='industec_os_v02_tareas',REG='industec_os_v01_inspecciones',PHOTO='industec_os_v05_fotos',DOC='industec_os_v062_documents',OBS='industec_os_v04_observaciones';
 const mapKey='industec_os_v09_cloud_ids';
 const local=k=>{try{const a=JSON.parse(localStorage.getItem(k)||'[]');return Array.isArray(a)?a:[]}catch{return []}};
 const mapping=()=>{try{return JSON.parse(localStorage.getItem(mapKey)||'{}')}catch{return {}}};
 const saveMap=m=>localStorage.setItem(mapKey,JSON.stringify(m));
 const uuid=()=>crypto.randomUUID();
 async function upload(){const api=window.OS08_CLOUD;if(!api?.hasSession())throw Error('Primero inicia sesión remota en Almacenamiento.');
- const p=await api.profile(),m=mapping(),tasks=local(TASK),regs=local(REG);if(p.role!=='Administrador')throw Error('La creación de trabajos en la nube requiere rol Administrador.');
+ const p=await api.profile(),m=mapping(),tasks=local(TASK),regs=local(REG);const canCreateJobs=p.role==='Administrador';
  let jobs=0,entries=0,images=0,reports=0;
- for(const t of tasks){if(!t.id)continue;let cloudId=m['task:'+t.id];if(!cloudId){
+ for(const t of tasks){if(!t.id)continue;let cloudId=m['task:'+t.id];if(!cloudId&&!canCreateJobs)continue;if(!cloudId){
    const result=await api.db('/jobs',{method:'POST',headers:{Prefer:'return=representation'},body:{organization_id:p.organization_id,code:t.codigo||'PRG-'+String(t.id).slice(0,24),title:t.cliente||'Trabajo',service_type:t.tipo||'General',status:t.estado||'Programada',created_by:api.userId()}});
    cloudId=result?.[0]?.id;if(!cloudId)throw Error('No se recibió ID del trabajo');m['task:'+t.id]=cloudId;saveMap(m);jobs++;
  }
@@ -19,10 +19,31 @@ async function upload(){const api=window.OS08_CLOUD;if(!api?.hasSession())throw 
  }
  for(const r of regs){if(!r.id||m['reg-entry:'+r.id])continue;
  let jobId=r.programacionId?m['task:'+r.programacionId]:null;
+ if(!jobId&&!canCreateJobs)throw Error('El técnico debe seleccionar una programación sincronizada del Administrador. Recupera primero sus trabajos de Supabase.');
  if(!jobId){const job=await api.db('/jobs',{method:'POST',headers:{Prefer:'return=representation'},body:{organization_id:p.organization_id,code:r.codigo||'RT-'+String(r.id).slice(0,24),title:r.cliente||'Registro independiente',service_type:r.tipo||'General',status:r.estado||'Registrado',created_by:api.userId()}});jobId=job?.[0]?.id;if(!jobId)throw Error('No se pudo crear trabajo independiente');jobs++}
  const x=await api.db('/job_entries',{method:'POST',headers:{Prefer:'return=representation'},body:{organization_id:p.organization_id,job_id:jobId,stage:'registro',description:r.descripcion||'',payload:{kind:'registro',localId:r.id,data:r},created_by:api.userId()}});m['reg-entry:'+r.id]=x?.[0]?.id;m['reg-job:'+r.id]=jobId;saveMap(m);entries++;
  }
  
+ // Cada observación tiene su etapa independiente. Las soluciones actualizan la misma etapa.
+ for(const o of local(OBS)){
+  if(!o.id||!o.registroId)continue;
+  const jobId=m['reg-job:'+o.registroId]||m['task:'+regs.find(r=>String(r.id)===String(o.registroId))?.programacionId];
+  if(!jobId)continue;
+  const body={organization_id:p.organization_id,job_id:jobId,stage:'observaciones',
+   description:o.detalle||o.solucion||'',payload:{kind:'observacion',localId:o.id,data:o},
+   created_by:api.userId()};
+  if(!m['observation-entry:'+o.id]){
+   const created=await api.db('/job_entries',{method:'POST',headers:{Prefer:'return=representation'},body});
+   if(created?.[0]?.id){m['observation-entry:'+o.id]=created[0].id;m['observation-own:'+o.id]=api.userId();saveMap(m);entries++}
+  }else if(m['observation-own:'+o.id]===api.userId()){
+   await api.db('/job_entries?id=eq.'+encodeURIComponent(m['observation-entry:'+o.id]),{
+    method:'PATCH',body:{payload:body.payload,description:body.description}});
+  }
+  if(m['observation-entry:'+o.id]&&!m['observation-own:'+o.id]){
+   // Registrar el propietario solo para etapas nuevas. Etapas recuperadas se dejan intactas.
+  }
+ }
+
  const pics=local(PHOTO);
  for(const pic of pics){
   if(!pic.id||m['photo:'+pic.id]||!pic.data?.startsWith('data:image/'))continue;
@@ -61,6 +82,18 @@ async function download(){
   }
   localStorage.setItem(key,JSON.stringify(a));
  }
+ const localObs=local(OBS),knownObs=new Set(localObs.map(o=>String(o.id)));
+ for(const e of rows){
+  if(e.payload?.kind!=='observacion'||!e.payload.data||!e.payload.localId)continue;
+  const lid=String(e.payload.localId);
+  if(!knownObs.has(lid)){localObs.push(e.payload.data);knownObs.add(lid);added++}
+  else{
+   const existing=localObs.find(x=>String(x.id)===lid);
+   if(existing&&e.payload.data?.estado==='Resuelta'&&existing.estado!=='Resuelta')Object.assign(existing,e.payload.data);
+  }
+  m['observation-entry:'+lid]=e.id;
+ }
+ localStorage.setItem(OBS,JSON.stringify(localObs));
  // Las fotos se descargan del bucket privado, no solo de la tabla.
  const pics=local(PHOTO),known=new Set(pics.map(x=>String(x.id)));
  const evidence=await api.db('/evidence?select=id,job_id,entry_id,storage_path,caption,created_at&organization_id=eq.'+org+'&order=created_at.asc&limit=1000');
