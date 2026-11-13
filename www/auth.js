@@ -86,6 +86,7 @@ function userPanel(){if(!can('usuarios')){alert('Acceso no autorizado.');return}
  form.onsubmit=e=>{e.preventDefault();const data=new FormData(form);const login=String(data.get('login')).trim().toLowerCase();const all=load();if(all.some(u=>u.login.toLowerCase()===login)){alert('Este nombre de usuario ya existe');return}all.push({id:'u'+Date.now(),name:String(data.get('name')).trim(),login,pin:String(data.get('pin')),role:role.value,permissions:role.value==='Administrador'?[...ROLE_PRESETS.Administrador]:data.getAll('perm'),active:true});if(save(all))userPanel()};
  document.querySelectorAll('[data-v07-reset]').forEach(b=>b.onclick=()=>{const next=prompt('Nueva contraseña (mínimo 4 caracteres):');if(next===null)return;if(next.length<4){alert('Mínimo 4 caracteres');return}const all=load(),u=all.find(x=>x.id===b.dataset.v07Reset);if(!u)return;u.pin=next;if(save(all))alert('Contraseña actualizada')});
  document.querySelectorAll('[data-v07-toggle]').forEach(b=>b.onclick=()=>{const all=load(),u=all.find(x=>x.id===b.dataset.v07Toggle);if(!u)return;u.active=u.active===false?true:false;if(save(all))userPanel()});
+ window.INDUSTEC_TEAM_PANEL?.mount?.();
 }
 function enhanceSelects(){
  // Permite escribir libremente en campos de tipo de servicio y modalidad,
