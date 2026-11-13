@@ -25,6 +25,49 @@ function enhanceSettings(){
  '<label>Tamaño de lectura<select name="fontSize"><option value="normal">Normal</option><option value="large">Texto grande</option></select></label>'+
  '<button type="submit" class="btn">Guardar apariencia</button><p id="industec-appearance-status" role="status"></p>';
  pane.append(form);
+ const current=window.INDUSTEC_AUTH?.getUser?.();
+ if(current?.role!=='Administrador'){
+  for(const tab of modal.querySelectorAll('[data-tab="empresa"],[data-tab="usuarios"]'))tab.hidden=true;
+  for(const tab of modal.querySelectorAll('[data-tab="empresa"],[data-tab="usuarios"]'))tab.style.display='none';
+  modal.querySelector('[data-tab="preferencias"]')?.click();
+ }
+ const account=document.createElement('section');account.className='industec-account-security';
+ account.innerHTML='<h3>Mi cuenta y seguridad</h3><p class="hint">Actualiza el nombre visible, el correo de acceso y tu propia contraseña. Los cambios de correo requieren confirmación.</p>'+
+ '<form id="industec-account-name"><label>Nombre visible<input name="name" required minlength="3"></label><button class="btn secondary">Cambiar nombre</button></form>'+
+ '<form id="industec-account-email"><label>Correo de acceso<input name="email" type="email" required></label><button class="btn secondary">Solicitar cambio de correo</button></form>'+
+ '<form id="industec-account-password"><label>Nueva contraseña<input name="password" type="password" minlength="10" required autocomplete="new-password"></label><button class="btn secondary">Cambiar contraseña</button></form>'+
+ '<p id="industec-account-message" role="status"></p>';
+ pane.append(account);
+ const output=account.querySelector('#industec-account-message');
+ const api=window.OS08_CLOUD;
+ if(api?.hasSession()){
+  account.querySelector('[name="email"]').value=api.currentEmail?.()||'';
+  void api.profile().then(p=>{account.querySelector('[name="name"]').value=p.full_name||''}).catch(err=>output.textContent=err.message);
+ }else{
+  account.querySelectorAll('button,input').forEach(x=>x.disabled=true);
+  output.textContent='Inicia sesión con tu correo de empresa para cambiar tus datos remotos. Las cuentas locales funcionan únicamente en este equipo.';
+ }
+ function wire(selector,handler){
+  const form=account.querySelector(selector);form.onsubmit=async event=>{
+   event.preventDefault();const button=form.querySelector('button');button.disabled=true;
+   try{output.textContent=await handler(Object.fromEntries(new FormData(form)))}
+   catch(err){output.textContent=err.message||'No se pudo actualizar el dato'}
+   finally{button.disabled=false}
+  };
+ }
+ wire('#industec-account-name',async data=>{
+  await api.team('update_my_name',{name:data.name});
+  return 'Nombre actualizado en Supabase. Se mostrará en el próximo inicio de sesión.';
+ });
+ wire('#industec-account-email',async data=>{
+  await api.updateEmail(data.email);
+  return 'Revisa tu correo para confirmar el cambio de dirección antes de utilizarlo para ingresar.';
+ });
+ wire('#industec-account-password',async data=>{
+  await api.updatePassword(data.password);
+  account.querySelector('#industec-account-password').reset();
+  return 'Contraseña remota actualizada.';
+ });
  for(const k of ['theme','density','fontSize'])form.elements[k].value=value[k];
  form.onsubmit=e=>{
   e.preventDefault();
