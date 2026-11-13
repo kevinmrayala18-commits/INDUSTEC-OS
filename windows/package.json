@@ -7,7 +7,7 @@
   "author": "Industrial Technology AJ E.I.R.L.",
   "license": "UNLICENSED",
   "scripts": {
-    "pack:windows": "electron-builder --win nsis portable --x64 --publish never"
+    "pack:windows": "electron-builder --win --x64 --publish never"
   },
   "devDependencies": {
     "electron": "45.3.1",
@@ -42,7 +42,7 @@
           ]
         }
       ],
-      "artifactName": "INDUSTEC-OS-v0.9-Windows-${version}-${arch}-${ext}"
+      "artifactName": "INDUSTEC-OS-v0.9-Windows-${version}-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,
