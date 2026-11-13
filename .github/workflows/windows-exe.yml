@@ -1,0 +1,58 @@
+name: Compilar INDUSTEC OS Windows Beta
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "windows/**"
+      - ".github/workflows/windows-exe.yml"
+      - "www/**"
+      - "scripts/prepare-template.py"
+      - "package.json"
+concurrency:
+  group: industec-windows-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Preparar motor documental para uso sin conexión
+        shell: pwsh
+        run: |
+          npm install --no-audit --no-fund
+          python -m pip install --quiet Pillow
+          python scripts/prepare-template.py
+          npx esbuild www/secure-session.js --bundle --minify --format=iife --platform=browser --outfile=www/vendor-secure-session.js
+          npx esbuild www/document-engine.js --bundle --minify --format=iife --platform=browser --outfile=www/vendor-documents.js
+          Copy-Item node_modules/mammoth/mammoth.browser.min.js www/vendor-mammoth.js -Force
+          Copy-Item node_modules/html2pdf.js/dist/html2pdf.bundle.min.js www/vendor-html2pdf.js -Force
+          python windows/make_icon.py
+      - name: Integrar interfaz INDUSTEC OS en Windows
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path windows/web | Out-Null
+          Copy-Item -Path www/* -Destination windows/web/ -Force -Recurse
+          if (-not (Test-Path "windows/web/vendor-documents.js")) { throw "Falta el motor de informes" }
+          if (-not (Test-Path "windows/assets/industec.ico")) { throw "Falta icono Windows" }
+      - name: Instalar empaquetador de escritorio
+        working-directory: windows
+        run: npm install --no-audit --no-fund
+      - name: Crear EXE instalable y EXE portable
+        working-directory: windows
+        run: npm run pack:windows
+      - name: Publicar ejecutables Windows
+        uses: actions/upload-artifact@v4
+        with:
+          name: INDUSTEC-OS-v0.9-Windows-Beta
+          path: windows/dist/*.exe
+          if-no-files-found: error
+          retention-days: 14
