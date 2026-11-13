@@ -87,3 +87,26 @@
 :root[data-industec-theme="dark"] .v07-login-card{background:#172c3c;color:#eff7fd}
 :root[data-industec-theme="dark"] .v07-login-card p{color:#b7cad8}
 :root[data-industec-theme="dark"] .industec-appearance{background:#1b3040}
+
+
+/* Inicio exclusivo del diseño de escritorio. En la APK se mantiene el inicio compacto. */
+.industec-desktop-hero{display:none}
+@media(min-width:1100px){
+ .industec-desktop-hero{display:flex;justify-content:space-between;align-items:center;gap:30px;position:relative;overflow:hidden;border-radius:22px;padding:31px 34px;margin-bottom:27px;color:white;background:linear-gradient(111deg,#103d58 0%,#0c6b91 74%,#268ca8 100%);box-shadow:0 14px 32px #12405b27}
+ .industec-desktop-hero::after{content:"";position:absolute;right:19%;top:-70px;width:250px;height:250px;border:33px solid #ffffff08;border-radius:50%;pointer-events:none}
+ .industec-desktop-hero>div{position:relative;z-index:1}
+ .industec-desktop-hero small{font-weight:800;font-size:11px;letter-spacing:.17em;color:#b7deee}
+ .industec-desktop-hero h2{font-size:30px;margin:12px 0 7px;letter-spacing:-.03em}
+ .industec-desktop-hero p{margin:0 0 16px;max-width:610px;color:#dceef5;line-height:1.6}
+ .industec-hero-cloud{display:inline-flex;align-items:center;font-size:12px;font-weight:650;padding:7px 13px;color:#daf9ef;background:#ffffff1c;border:1px solid #ffffff35;border-radius:30px}
+ .industec-hero-actions{display:flex;flex-wrap:wrap;flex-direction:column;gap:9px;min-width:210px}
+ .industec-hero-actions button{border:1px solid #ffffff4b;background:#ffffff20;color:white;border-radius:12px;padding:12px 18px;font-size:13px;font-weight:750;text-align:left;white-space:nowrap;backdrop-filter:blur(6px);transition:background .15s}
+ .industec-hero-actions button:first-child{background:#ff9c36;color:#173b51;border-color:#ff9c36}
+ .industec-hero-actions button:hover{background:#ffffff48}
+ .industec-hero-actions button:first-child:hover{background:#f8b166}
+}
+@media(min-width:1100px) and (max-width:1250px){
+ .industec-desktop-hero{gap:15px;padding:24px}
+ .industec-hero-actions{min-width:160px}
+ .industec-hero-actions button{white-space:normal}
+}
