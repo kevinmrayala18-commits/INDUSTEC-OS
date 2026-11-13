@@ -131,6 +131,19 @@ async function updatePassword(newPassword){
  if(!res.ok)throw Error('No se pudo actualizar la contraseña');
  return true;
 }
+async function updateEmail(nextEmail){
+ const current=await ensureSession(),c=base();
+ const email=String(nextEmail||'').trim().toLowerCase();
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('Escribe un correo electrónico válido');
+ const res=await fetch(c.url+'/auth/v1/user',{method:'PUT',
+  headers:{apikey:c.key,Authorization:'Bearer '+current.access_token,'Content-Type':'application/json'},
+  body:JSON.stringify({email})});
+ if(!res.ok){
+  let data={};try{data=await res.json()}catch{}
+  throw Error(data.msg||data.message||'No se pudo solicitar el cambio de correo');
+ }
+ return true;
+}
 async function test(){const p=await profile();return 'Conectado a Supabase · Rol: '+p.role}
 async function listProviders(){const p=await profile();return request('/rest/v1/suppliers?select=*&organization_id=eq.'+encodeURIComponent(p.organization_id)+'&order=created_at.desc')}
 async function addProvider(values){const p=await profile();if(p.role!=='Administrador')throw Error('Solo el administrador puede registrar proveedores');const v={...values,organization_id:p.organization_id,created_by:session.user.id};for(const k of Object.keys(v))if(v[k]==='')v[k]=null;if(v.website&&!/^https?:\/\//i.test(v.website))throw Error('El enlace debe empezar con https://');return request('/rest/v1/suppliers',{method:'POST',headers:{Prefer:'return=representation'},body:v})}
@@ -150,7 +163,7 @@ async function downloadFile(bucket,path){
  if(!res.ok)throw Error('No se pudo recuperar archivo ('+res.status+'): '+(await res.text()).slice(0,180));
  return res.blob();
 }
-window.OS08_CLOUD={team,sendPasswordRecovery,updatePassword,downloadFile,uploadFile,signIn,signOut,restoreSession,hasSession:()=>!!session,
+window.OS08_CLOUD={team,sendPasswordRecovery,updatePassword,updateEmail,currentEmail:()=>session?.user?.email||'',downloadFile,uploadFile,signIn,signOut,restoreSession,hasSession:()=>!!session,
  userId:()=>session?.user?.id,profile,db:(path,opts)=>request('/rest/v1'+path,opts),test,listProviders,addProvider,deleteProvider,
  persistenceWarning:()=>persistenceWarning,secureStorageAvailable:()=>!!nativeStore()};
 void restoreSession();
