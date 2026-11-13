@@ -19,9 +19,44 @@ function initialUsers(){if(load().length)return;save([{id:'admin',name:'Administ
 function login(){
  document.getElementById('v07-login')?.remove();
  const root=document.createElement('div');root.id='v07-login';root.className='v07-login';
- root.innerHTML=`<form id="v07-login-form" class="v07-login-card"><img src="assets/isotipo.jpg" alt="Logo"><h2>Acceso a INDUSTEC OS</h2><p>Automatización y Electricidad Industrial</p><p>INDUSTRIAL TECHNOLOGY AJ E.I.R.L.</p><label>Usuario<input id="v07-login-name" autocomplete="username" required placeholder="Usuario"></label><label>Contraseña<input id="v07-pin" type="password" autocomplete="current-password" required placeholder="Contraseña"></label><button class="btn" type="submit">Ingresar</button></form>`;
+ root.innerHTML=`<form id="v07-login-form" class="v07-login-card"><img src="assets/isotipo.jpg" alt="Logo"><h2>Acceso a INDUSTEC OS</h2><p>Automatización y Electricidad Industrial</p><p>INDUSTRIAL TECHNOLOGY AJ E.I.R.L.</p><label>Usuario local o correo de empresa<input id="v07-login-name" autocomplete="username" required placeholder="correo@empresa.com"></label><label>Contraseña<input id="v07-pin" type="password" autocomplete="current-password" required placeholder="Contraseña"></label><button class="btn" type="submit">Ingresar</button><p id="v07-login-msg" role="status"></p><div class="industec-access-links"><button type="button" id="v07-recover">Recuperar contraseña</button><button type="button" id="v07-request">Solicitar cuenta técnica</button></div><p class="small">Para compartir trabajos entre dispositivos usa el correo de empresa. Las cuentas locales no se sincronizan.</p></form>`;
  document.body.appendChild(root);
- root.querySelector('form').onsubmit=e=>{e.preventDefault();const login=root.querySelector('#v07-login-name').value.trim().toLowerCase();const pin=root.querySelector('#v07-pin').value;const u=load().find(x=>x.active!==false&&x.login.toLowerCase()===login&&x.pin===pin);if(!u){alert('Usuario o contraseña incorrectos');return}current=u;sessionStorage.setItem(SESSION_KEY,u.id);root.remove();opened=true;entering=false;page='inicio';render();welcome(u)};
+ root.querySelector('form').onsubmit=async e=>{
+ e.preventDefault();
+ const loginName=root.querySelector('#v07-login-name').value.trim().toLowerCase();
+ const password=root.querySelector('#v07-pin').value;
+ const btn=e.target.querySelector('button[type=submit]');btn.disabled=true;
+ const status=root.querySelector('#v07-login-msg');status.textContent='Validando acceso…';
+ try{
+  let u;
+  if(loginName.includes('@')){
+   if(!window.OS08_CLOUD)throw Error('Supabase no está disponible.');
+   await window.OS08_CLOUD.signIn(loginName,password);
+   let p;
+   try{p=await window.OS08_CLOUD.profile()}catch(err){await window.OS08_CLOUD.signOut();throw err}
+   if(!ROLE_PRESETS[p.role])throw Error('Rol de empresa no habilitado');
+   u={id:p.id,login:loginName,name:p.full_name||loginName,role:p.role,permissions:[...ROLE_PRESETS[p.role]],active:true,remote:true};
+  }else{
+   u=load().find(x=>x.active!==false&&x.login.toLowerCase()===loginName&&x.pin===password);
+   if(!u)throw Error('Usuario o contraseña incorrectos en este dispositivo');
+  }
+  current=u;sessionStorage.setItem(SESSION_KEY,u.id);root.remove();
+  opened=true;entering=false;page='inicio';render();welcome(u);
+  if(u.remote&&window.OS09_SYNC?.download){
+   void window.OS09_SYNC.download().then(()=>{if(current?.id===u.id)render()})
+    .catch(err=>console.warn('No se recuperaron aún los trabajos remotos:',err));
+  }
+ }catch(err){status.textContent=err.message||'No se pudo ingresar'}
+ finally{btn.disabled=false}
+};
+root.querySelector('#v07-recover').onclick=async()=>{
+ const email=root.querySelector('#v07-login-name').value.trim();
+ const out=root.querySelector('#v07-login-msg');
+ if(!email.includes('@')){out.textContent='Escribe tu correo empresarial para recuperar el acceso.';return}
+ try{await window.OS08_CLOUD.sendPasswordRecovery(email);out.textContent='Si existe esa cuenta, recibirás instrucciones de recuperación en tu correo.'}
+ catch(err){out.textContent='No se pudo enviar la recuperación; comprueba tu conexión.'}
+};
+root.querySelector('#v07-request').onclick=()=>{root.querySelector('#v07-login-msg').textContent='Solicita al administrador que registre tu nombre y correo en Configuración → Usuarios. Solo se habilitan cuentas técnicas o de supervisión autorizadas.'};
 }
 function welcome(user){
  const name=String(user.name||user.login||'').trim();
