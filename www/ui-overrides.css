@@ -1,0 +1,89 @@
+/* INDUSTEC OS Beta · interfaz profesional para PC y tablets, sin afectar plantillas A4. */
+.industec-module-tabs{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 22px;border-bottom:1px solid var(--line);padding:6px 0 12px}
+.industec-module-tabs button{border:1px solid var(--line);background:var(--white);color:var(--ink);padding:11px 16px;border-radius:12px;font-weight:650}
+.industec-module-tabs button.selected{background:#085b84;color:white;border-color:#085b84;box-shadow:0 4px 12px #075d8733}
+.industec-module-tabs button:hover{border-color:#2b96c9}
+.industec-sync-top{display:flex;align-items:center;gap:9px;margin-left:auto;min-width:0}
+.industec-sync-top button{white-space:nowrap;font-size:12px;padding:8px 12px}
+#industec-sync-msg{font-size:11px;color:var(--muted);max-width:165px;line-height:1.25}
+.industec-team-panel{border-top:3px solid #1673a6!important}
+.industec-team-panel #team-state{min-height:16px;color:#1a7091;font-size:13px}
+.industec-team-panel #team-members .row{margin:9px 0}
+.industec-team-list{margin-top:18px;border-top:1px solid var(--line);padding-top:18px}
+.industec-team-list h3{margin:0 0 12px}
+.industec-access-links{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:9px}
+.industec-access-links button{border:0;background:transparent;color:#076d9a;font-size:12px;text-decoration:underline;padding:5px 8px}
+#v07-login-msg{font-size:12px;color:#9b550f;line-height:1.5;min-height:1em}
+.industec-appearance{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:15px;border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:20px;background:var(--white)}
+.industec-appearance h3,.industec-appearance>p{grid-column:1/-1;margin:0}
+.industec-appearance label{display:grid;gap:8px;font-size:13px;font-weight:650}
+.industec-appearance select{padding:10px;border-radius:9px;border:1px solid var(--line);background:var(--white);color:var(--ink)}
+.industec-appearance button{justify-self:start}
+[data-industec-density="compact"] .panel{padding:15px!important;margin-top:12px!important}
+[data-industec-density="compact"] .row{padding:9px}
+[data-industec-density="compact"] .content{padding-top:14px}
+[data-industec-text="large"] .content{font-size:1.075rem}
+[data-industec-text="large"] .nav button{font-size:1.045rem}
+@media (min-width:1100px){
+ .shell{grid-template-columns:268px minmax(0,1fr)}
+ .side{position:sticky;top:0;height:100vh;overflow-y:auto;background:linear-gradient(170deg,#0a324c 0%,#0c4a6c 70%,#0b3550 100%);padding:28px 17px}
+ .side .brand{padding:7px 8px 26px;gap:13px}
+ .side .brand img{width:55px;height:55px;border-radius:14px}
+ .side .brand strong{font-size:19px;letter-spacing:.015em}
+ .side .nav{gap:7px;margin-top:32px}
+ .side .nav button{display:flex;align-items:center;gap:12px;border-radius:12px;padding:15px 14px;font-size:14px;transition:background .16s,transform .16s}
+ .side .nav button:hover{transform:translateX(2px)}
+ .side .nav button.active{background:#ffffff25;border-left:3px solid #ff9a32;box-shadow:inset 0 0 0 1px #ffffff12}
+ .main{background:linear-gradient(165deg,#f8fbfd 0%,#eaf2f6 100%)}
+ .main .top{position:sticky;top:0;z-index:20;height:76px;background:#fffffff1;backdrop-filter:blur(14px);box-shadow:0 1px 10px #0c48600a;padding:0 34px}
+ .main .content{max-width:1480px;padding:35px clamp(22px,3vw,52px) 70px}
+ .main .panel,.main .card{border-radius:18px;box-shadow:0 9px 25px #153b5210;border-color:#d9e5ed}
+ .main .panel:hover{box-shadow:0 12px 28px #153b5214}
+ .v07-settings-dialog{width:min(94vw,1140px);border-radius:20px}
+ .v07-settings-content{padding:25px 30px}
+ .v07-login-card{width:min(465px,96vw);padding:34px}
+}
+@media(max-width:1020px){
+ .industec-sync-top #industec-sync-msg{display:none}
+ .industec-sync-top button{padding:7px;font-size:11px}
+}
+@media(max-width:650px){
+ .industec-module-tabs button{flex:1 1 140px;font-size:12px;padding:11px 7px}
+ .industec-sync-top button{padding:6px 8px;font-size:10px}
+ .v07-login-card{max-height:95vh;overflow-y:auto}
+}
+:root[data-industec-theme="dark"]{
+ color-scheme:dark;--bg:#0c1723;--white:#172a39;--line:#2d4658;--ink:#e5edf3;--muted:#a1b4c3;--blue:#6dc9ef;--deep:#0b2435;--orange:#f9a14a
+}
+:root[data-industec-theme="dark"] body{background:#0c1723;color:#e5edf3}
+:root[data-industec-theme="dark"] .main,
+:root[data-industec-theme="dark"] .shell .main{background:linear-gradient(155deg,#101e2b,#0c1824)!important}
+:root[data-industec-theme="dark"] .shell .top{background:#142938!important;color:#e5edf3;border-color:#30485a!important}
+:root[data-industec-theme="dark"] .shell .panel,
+:root[data-industec-theme="dark"] .shell .card,
+:root[data-industec-theme="dark"] .shell .row,
+:root[data-industec-theme="dark"] .v07-settings-dialog,
+:root[data-industec-theme="dark"] .v07-settings-content .panel,
+:root[data-industec-theme="dark"] .os08-pane .panel{background:#172a39!important;border-color:#30475a!important;color:#e9f1f6!important;box-shadow:0 8px 20px #0003}
+:root[data-industec-theme="dark"] .v07-settings-content{background:#0d1e2c;color:#eaf3f8}
+:root[data-industec-theme="dark"] .v07-settings-dialog{background:#101f2c}
+:root[data-industec-theme="dark"] .shell label,
+:root[data-industec-theme="dark"] .shell .heading h1,
+:root[data-industec-theme="dark"] .v07-settings-modal label,
+:root[data-industec-theme="dark"] .v07-settings-content h1,
+:root[data-industec-theme="dark"] .v07-settings-content h2,
+:root[data-industec-theme="dark"] .v07-settings-content h3{color:#ecf5fb}
+:root[data-industec-theme="dark"] input,
+:root[data-industec-theme="dark"] textarea,
+:root[data-industec-theme="dark"] select{background:#112331;color:#f0f6fa;border:1px solid #405971}
+:root[data-industec-theme="dark"] .btn.secondary,
+:root[data-industec-theme="dark"] .industec-module-tabs button:not(.selected),
+:root[data-industec-theme="dark"] .os08-tabs button,
+:root[data-industec-theme="dark"] .ds-app .ds-toolbar{background:#22394a!important;color:#e8f2f8!important;border-color:#42586b!important}
+:root[data-industec-theme="dark"] .status,
+:root[data-industec-theme="dark"] .badge{background:#24465c;color:#bdeaff}
+:root[data-industec-theme="dark"] .ds-app .ds-paper,
+:root[data-industec-theme="dark"] #r62-editor{color:#163247!important;background-color:white!important}
+:root[data-industec-theme="dark"] .v07-login-card{background:#172c3c;color:#eff7fd}
+:root[data-industec-theme="dark"] .v07-login-card p{color:#b7cad8}
+:root[data-industec-theme="dark"] .industec-appearance{background:#1b3040}
