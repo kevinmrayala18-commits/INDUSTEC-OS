@@ -17,9 +17,11 @@ function upgradeShell(){
   historial:'Historial y evidencias',
   informe:'Informe técnico'
  };
- const active=nav.querySelector('button.active')?.dataset.page||'';
+ const active=typeof page==='string'?page:(nav.querySelector('button.active')?.dataset.page||'');
+ const navTarget=active==='pendientes'?'observaciones':active==='evidencias'?'historial':active==='nuevo'?'registros':active;
  for(const button of nav.querySelectorAll('button[data-page]')){
   const id=button.dataset.page;
+  button.classList.toggle('active',id===navTarget);
   if(id==='pendientes'||id==='evidencias'){
    button.hidden=true;button.style.display='none';continue;
   }
