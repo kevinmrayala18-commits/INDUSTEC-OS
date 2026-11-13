@@ -64,7 +64,7 @@ async function restoreSession(){
 }
 async function ensureSession(){
  const local=window.INDUSTEC_AUTH?.getUser?.();
- if(local&&local.role!=='Administrador')throw Error('La sesión de Supabase del Administrador no se puede usar desde un perfil local diferente.');
+ if(local&&session&&local.id!==session.user.id&&local.role!=='Administrador')throw Error('La cuenta local no coincide con la sesión remota. Cierra sesión y entra con tu correo de empresa.');
  if(!session)await restoreSession();
  if(!session)throw Error('Inicia sesión en Supabase desde Almacenamiento.');
  if(Date.now()>=expiresAt-60000)await renew(session.refresh_token);
@@ -102,7 +102,35 @@ async function signOut(){
   try{await fetch(c.url+'/auth/v1/logout',{method:'POST',headers:{apikey:c.key,Authorization:'Bearer '+old.access_token}})}catch(e){console.warn('Sesión local cerrada; sin conexión para invalidar sesión remota')}
  }
 }
-async function profile(){await ensureSession();const rows=await request('/rest/v1/profiles?select=organization_id,role,active&id=eq.'+encodeURIComponent(session.user.id));const p=rows?.[0];if(!p?.active||!p.organization_id)throw Error('Tu cuenta no tiene un perfil activo vinculado a la empresa.');return p}
+async function profile(){await ensureSession();const rows=await request('/rest/v1/profiles?select=id,organization_id,full_name,role,active&id=eq.'+encodeURIComponent(session.user.id));const p=rows?.[0];if(!p?.active||!p.organization_id)throw Error('Tu cuenta no tiene un perfil activo vinculado a la empresa.');return p}
+async function team(action,payload={}){
+ await ensureSession();
+ const c=base();
+ const res=await fetch(c.url+'/functions/v1/industec-team',{
+  method:'POST',headers:{apikey:c.key,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},
+  body:JSON.stringify({action,...payload})
+ });
+ let body={};try{body=await res.json()}catch{}
+ if(!res.ok)throw Error(body.error||'No fue posible actualizar los usuarios de la empresa');
+ return body;
+}
+async function sendPasswordRecovery(email){
+ const c=base();
+ const res=await fetch(c.url+'/auth/v1/recover',{method:'POST',headers:{apikey:c.key,'Content-Type':'application/json'},
+  body:JSON.stringify({email:String(email).trim()})});
+ // Respuesta genérica: no revelar la existencia de una cuenta.
+ if(!res.ok&&res.status!==429)console.warn('No fue posible enviar recuperación',res.status);
+ return res.ok;
+}
+async function updatePassword(newPassword){
+ const s=await ensureSession();const c=base();
+ if(String(newPassword).length<10)throw Error('La contraseña debe tener por lo menos 10 caracteres');
+ const res=await fetch(c.url+'/auth/v1/user',{method:'PUT',
+ headers:{apikey:c.key,Authorization:'Bearer '+s.access_token,'Content-Type':'application/json'},
+ body:JSON.stringify({password:newPassword})});
+ if(!res.ok)throw Error('No se pudo actualizar la contraseña');
+ return true;
+}
 async function test(){const p=await profile();return 'Conectado a Supabase · Rol: '+p.role}
 async function listProviders(){const p=await profile();return request('/rest/v1/suppliers?select=*&organization_id=eq.'+encodeURIComponent(p.organization_id)+'&order=created_at.desc')}
 async function addProvider(values){const p=await profile();if(p.role!=='Administrador')throw Error('Solo el administrador puede registrar proveedores');const v={...values,organization_id:p.organization_id,created_by:session.user.id};for(const k of Object.keys(v))if(v[k]==='')v[k]=null;if(v.website&&!/^https?:\/\//i.test(v.website))throw Error('El enlace debe empezar con https://');return request('/rest/v1/suppliers',{method:'POST',headers:{Prefer:'return=representation'},body:v})}
@@ -122,7 +150,7 @@ async function downloadFile(bucket,path){
  if(!res.ok)throw Error('No se pudo recuperar archivo ('+res.status+'): '+(await res.text()).slice(0,180));
  return res.blob();
 }
-window.OS08_CLOUD={downloadFile,uploadFile,signIn,signOut,restoreSession,hasSession:()=>!!session,
+window.OS08_CLOUD={team,sendPasswordRecovery,updatePassword,downloadFile,uploadFile,signIn,signOut,restoreSession,hasSession:()=>!!session,
  userId:()=>session?.user?.id,profile,db:(path,opts)=>request('/rest/v1'+path,opts),test,listProviders,addProvider,deleteProvider,
  persistenceWarning:()=>persistenceWarning,secureStorageAvailable:()=>!!nativeStore()};
 void restoreSession();
