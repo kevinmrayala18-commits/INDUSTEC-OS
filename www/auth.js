@@ -99,7 +99,7 @@ function enhanceSelects(){
  });
 }
 function enhanceShell(){const shellEl=document.querySelector('.shell');if(!shellEl||!current)return;
- const top=shellEl.querySelector('.top');if(top){const item=document.createElement('div');item.className='v07-account';item.innerHTML=`<span>👤 ${esc(current.name)}</span> <button type="button" class="v07-settings-btn" id="v07-settings" aria-label="Configuración" title="Configuración y usuarios">⚙</button> <button type="button" class="btn secondary" id="v07-logout">Salir</button>`;top.appendChild(item);if(!can('usuarios'))item.querySelector('#v07-settings').hidden=true;item.querySelector('#v07-settings').onclick=()=>{if(window.OS08_OPEN_SETTINGS)window.OS08_OPEN_SETTINGS();else userPanel()};item.querySelector('#v07-logout').onclick=()=>{void window.OS08_CLOUD?.signOut?.();current=null;sessionStorage.removeItem(SESSION_KEY);opened=false;page='inicio';login()}}
+ const top=shellEl.querySelector('.top');if(top){const item=document.createElement('div');item.className='v07-account';item.innerHTML=`<span>👤 ${esc(current.name)}</span> <button type="button" class="v07-settings-btn" id="v07-settings" aria-label="Configuración" title="Configuración y usuarios">⚙</button> <button type="button" class="btn secondary" id="v07-logout">Salir</button>`;top.appendChild(item);item.querySelector('#v07-settings').onclick=()=>{if(window.OS08_OPEN_SETTINGS)window.OS08_OPEN_SETTINGS();else userPanel()};item.querySelector('#v07-logout').onclick=()=>{void window.OS08_CLOUD?.signOut?.();current=null;sessionStorage.removeItem(SESSION_KEY);opened=false;page='inicio';login()}}
  const nav=shellEl.querySelector('.nav');if(nav){nav.querySelectorAll('[data-page]').forEach(b=>{const p=b.dataset.page;const perm=p==='programacion'?'programacion':p==='informe'?'informes':p==='historial'?'historial':p==='registros'?'registros':p==='observaciones'||p==='pendientes'?'observaciones':null;if(perm&&!can(perm))b.hidden=true})}
  if(!can('programacion'))document.querySelectorAll('#newtask').forEach(b=>{b.disabled=true;b.hidden=true});
  enhanceSelects();
@@ -109,7 +109,25 @@ function install(){initialUsers();
  const oldShell=shell;shell=function(...args){const result=oldShell.apply(this,args);enhanceShell();return result};
  const oldGo=go;go=function(p){if(!current){login();return}if(p==='usuarios'){userPanel();return}const perm=p==='programacion'?'programacion':p==='informe'?'informes':p==='historial'?'historial':p==='registros'||p==='nuevo'?'registros':p==='observaciones'||p==='pendientes'?'observaciones':null;if(perm&&!can(perm)){alert('No tienes permiso para esta sección.');return}return oldGo(p)};
  const oldRender=render;render=function(){if(!opened)return splash();return oldRender()};
- const u=load().find(x=>x.id===sessionStorage.getItem(SESSION_KEY)&&x.active!==false);if(u){current=u;opened=true;page='inicio';render()}else{opened=false;page='inicio';login()}
+ const u=load().find(x=>x.id===sessionStorage.getItem(SESSION_KEY)&&x.active!==false);if(u){current=u;opened=true;page='inicio';render()}
+ else{
+  opened=false;page='inicio';login();
+  // Al reabrir Android se reutiliza la sesión remota protegida en Keystore.
+  void window.OS08_CLOUD?.restoreSession?.().then(async ready=>{
+   if(!ready||current)return;
+   try{
+    const profile=await window.OS08_CLOUD.profile();
+    if(!ROLE_PRESETS[profile.role])return;
+    const remote={id:profile.id,name:profile.full_name||'Personal INDUSTEC',role:profile.role,
+     permissions:[...ROLE_PRESETS[profile.role]],remote:true,active:true};
+    current=remote;sessionStorage.setItem(SESSION_KEY,remote.id);
+    document.getElementById('v07-login')?.remove();
+    opened=true;page='inicio';render();
+    void window.OS09_SYNC?.download?.().then(()=>{if(current?.id===remote.id)render()})
+     .catch(error=>console.warn('Recuperación de trabajos pendiente',error));
+   }catch(error){console.warn('La sesión remota todavía no se pudo activar',error)}
+  }).catch(()=>{});
+ }
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
 window.INDUSTEC_AUTH={openUsers:userPanel,getUser:()=>current?{id:current.id,name:current.name,role:current.role}:null,can};
