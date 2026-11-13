@@ -191,6 +191,11 @@ async function autoSync(){
   if(autoAgain){autoAgain=false;setTimeout(autoSync,600)}
  }
 }
+document.addEventListener('click',event=>{
+ if(!event.target?.closest?.('[data-resolve],[data-complete],[data-solve]'))return;
+ if(!window.OS08_CLOUD?.hasSession())return;
+ setTimeout(autoSync,900);
+});
 document.addEventListener('submit',event=>{
  if(!event.target?.matches?.('#task-form,#record-form,#observation-form,.resolve-form'))return;
  if(!window.OS08_CLOUD?.hasSession())return;
