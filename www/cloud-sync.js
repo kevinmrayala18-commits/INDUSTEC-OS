@@ -174,5 +174,30 @@ async function uploadGeneratedReportDocument(recordId,blob,name){
  const file=new File([blob],name,{type:'application/pdf'});
  return uploadReportDocument(recordId,file);
 }
+// Guardado local primero, envío remoto posteriormente: no se interrumpe el trabajo sin conexión.
+let autoInFlight=false,autoAgain=false;
+async function autoSync(){
+ if(!window.OS08_CLOUD?.hasSession())return;
+ if(autoInFlight){autoAgain=true;return}
+ autoInFlight=true;
+ try{
+  const message=await upload();
+  document.dispatchEvent(new CustomEvent('industec:sync-status',{detail:{ok:true,message}}));
+ }catch(err){
+  console.warn('INDUSTEC: envío remoto pendiente',err);
+  document.dispatchEvent(new CustomEvent('industec:sync-status',{detail:{ok:false,message:err.message}}));
+ }finally{
+  autoInFlight=false;
+  if(autoAgain){autoAgain=false;setTimeout(autoSync,600)}
+ }
+}
+document.addEventListener('submit',event=>{
+ if(!event.target?.matches?.('#task-form,#record-form,#observation-form,.resolve-form'))return;
+ if(!window.OS08_CLOUD?.hasSession())return;
+ setTimeout(autoSync,750);
+});
+// También permite al usuario consultar el estado desde el botón Sincronizar.
+window.OS09_AUTO_SYNC=autoSync;
+
 window.OS09_SYNC={upload,download,syncAfterSave,uploadReportDocument,uploadGeneratedReportDocument};
 })();
