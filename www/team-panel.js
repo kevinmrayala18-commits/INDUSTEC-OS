@@ -38,13 +38,22 @@ function mount(){
    const members=result.members||[];
    list.innerHTML=members.length?members.map(member=>{
     const name=esc(member.full_name||'Sin nombre'),role=esc(member.role),status=member.active?'Activo':'Inactivo';
-    const action=member.role==='Administrador'?'':'<button class="btn secondary" type="button" data-team-id="'+esc(member.id)+'" data-team-active="'+(member.active?'1':'0')+'">'+(member.active?'Desactivar':'Activar')+'</button>';
+    const action=member.role==='Administrador'?'':'<button class="btn secondary" type="button" data-team-id="'+esc(member.id)+'" data-team-active="'+(member.active?'1':'0')+'">'+(member.active?'Desactivar':'Activar')+'</button> <button class="btn secondary" type="button" data-team-reset="'+esc(member.id)+'">Nueva clave</button>';
     return '<article class="row"><div><strong>'+name+'</strong><small>'+role+' · '+status+'</small></div><div>'+action+'</div></article>';
    }).join(''):'<p>No hay personal registrado.</p>';
    list.querySelectorAll('[data-team-id]').forEach(button=>button.onclick=async()=>{
     if(!confirm('¿Cambiar el acceso de este usuario de empresa?'))return;
     button.disabled=true;
     try{await window.OS08_CLOUD.team('set_active',{id:button.dataset.teamId,active:button.dataset.teamActive==='0'});await refresh()}
+    catch(error){state.textContent=error.message}finally{button.disabled=false}
+   });
+   list.querySelectorAll('[data-team-reset]').forEach(button=>button.onclick=async()=>{
+    const pass=prompt('Contraseña temporal nueva (al menos 10 caracteres). Entrégala de forma privada al usuario:');
+    if(pass===null)return;
+    if(pass.length<10){state.textContent='La clave debe tener al menos diez caracteres';return}
+    button.disabled=true;
+    try{await window.OS08_CLOUD.team('reset_password',{id:button.dataset.teamReset,password:pass});
+      state.textContent='Clave temporal restablecida. El usuario puede cambiarla desde Mi cuenta.'}
     catch(error){state.textContent=error.message}finally{button.disabled=false}
    });
   }catch(error){
