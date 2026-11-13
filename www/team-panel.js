@@ -1,0 +1,71 @@
+/* Gestión de empleados que se sincronizan realmente entre PC y Android. */
+(()=>{'use strict';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function mount(){
+ const modal=document.getElementById('v07-settings-modal');if(!modal)return;
+ const localForm=modal.querySelector('#v07-user-form');
+ const localPanel=localForm?.closest('section.panel');
+ if(!localPanel)return;
+ localPanel.hidden=true;
+ const usersPanel=localPanel.nextElementSibling;
+ if(usersPanel){
+  const heading=usersPanel.querySelector('h2');
+  if(heading)heading.textContent='Usuarios locales anteriores (solo este equipo)';
+  usersPanel.insertAdjacentHTML('afterbegin','<p class="hint">Estas cuentas demostrativas no se comparten entre dispositivos. Usa las cuentas de empresa de arriba.</p>');
+ }
+ const section=document.createElement('section');section.className='panel industec-team-panel';
+ section.innerHTML='<h2>Personal y cuentas de empresa</h2><p class="hint">Cuentas reales disponibles en Windows, tablet y celular. Solo un administrador remoto crea y habilita técnicos y supervisores.</p>'+
+ '<form id="team-create"><div class="formgrid">'+
+ '<label>Nombre completo<input name="name" required minlength="3" maxlength="100"></label>'+
+ '<label>Correo electrónico<input name="email" required type="email" placeholder="tecnico@correo.com"></label>'+
+ '<label>Contraseña temporal (mínimo 10 caracteres)<input name="password" required minlength="10" type="password" autocomplete="new-password"></label>'+
+ '<label>Nivel de autoridad<select name="role"><option>Técnico</option><option>Supervisor</option></select></label></div>'+
+ '<button class="btn" type="submit">Crear cuenta de empresa</button></form>'+
+ '<p id="team-state" role="status"></p><div class="industec-team-list"><h3>Usuarios registrados en Supabase</h3>'+
+ '<button type="button" class="btn secondary" id="team-refresh">Actualizar usuarios</button>'+
+ '<div id="team-members">Verificando sesión remota…</div></div>';
+ localPanel.before(section);
+ const state=section.querySelector('#team-state'),list=section.querySelector('#team-members');
+ async function refresh(){
+  if(!window.OS08_CLOUD?.hasSession()){
+   list.textContent='Inicia sesión remota como Administrador desde Almacenamiento o vuelve a entrar con tu correo de empresa.';
+   section.querySelector('#team-create button').disabled=true;return;
+  }
+  list.textContent='Consultando personal…';
+  try{
+   const result=await window.OS08_CLOUD.team('list');
+   section.querySelector('#team-create button').disabled=false;
+   const members=result.members||[];
+   list.innerHTML=members.length?members.map(member=>{
+    const name=esc(member.full_name||'Sin nombre'),role=esc(member.role),status=member.active?'Activo':'Inactivo';
+    const action=member.role==='Administrador'?'':'<button class="btn secondary" type="button" data-team-id="'+esc(member.id)+'" data-team-active="'+(member.active?'1':'0')+'">'+(member.active?'Desactivar':'Activar')+'</button>';
+    return '<article class="row"><div><strong>'+name+'</strong><small>'+role+' · '+status+'</small></div><div>'+action+'</div></article>';
+   }).join(''):'<p>No hay personal registrado.</p>';
+   list.querySelectorAll('[data-team-id]').forEach(button=>button.onclick=async()=>{
+    if(!confirm('¿Cambiar el acceso de este usuario de empresa?'))return;
+    button.disabled=true;
+    try{await window.OS08_CLOUD.team('set_active',{id:button.dataset.teamId,active:button.dataset.teamActive==='0'});await refresh()}
+    catch(error){state.textContent=error.message}finally{button.disabled=false}
+   });
+  }catch(error){
+   list.textContent=error.message||'No se pudo obtener el personal';
+   section.querySelector('#team-create button').disabled=true;
+  }
+ }
+ section.querySelector('#team-refresh').onclick=()=>void refresh();
+ section.querySelector('#team-create').onsubmit=async event=>{
+  event.preventDefault();
+  const form=event.target,button=form.querySelector('[type=submit]');
+  button.disabled=true;state.textContent='Creando cuenta remota…';
+  const data=Object.fromEntries(new FormData(form));
+  try{
+   const result=await window.OS08_CLOUD.team('create',data);
+   state.textContent='Cuenta creada: '+result.user.full_name+' ('+result.user.email+'). Ahora puede entrar en otro equipo.';
+   form.reset();await refresh();
+  }catch(error){state.textContent='No se creó la cuenta: '+error.message}
+  finally{button.disabled=false}
+ };
+ void refresh();
+}
+window.INDUSTEC_TEAM_PANEL={mount};
+})();
