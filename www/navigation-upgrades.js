@@ -29,6 +29,26 @@ function upgradeShell(){
   if(id==='historial'&&active==='evidencias')button.classList.add('active');
  }
  const main=root.querySelector('.main .content');
+ if(main&&active==='inicio'){
+  const hero=document.createElement('section');
+  hero.className='industec-desktop-hero';
+  const left=document.createElement('div'),actions=document.createElement('div');
+  actions.className='industec-hero-actions';
+  const eyebrow=document.createElement('small');eyebrow.textContent='INDUSTEC OS · OPERACIONES';
+  const title=document.createElement('h2');title.textContent='Tu centro de trabajo';
+  const subtitle=document.createElement('p');
+  subtitle.textContent='Gestiona visitas, revisa evidencias y prepara informes técnicos desde un solo lugar.';
+  const cloud=document.createElement('span');cloud.className='industec-hero-cloud';
+  cloud.textContent=window.OS08_CLOUD?.hasSession()?'● Cuenta de empresa conectada':'○ Modo local · requiere sincronización';
+  left.append(eyebrow,title,subtitle,cloud);
+  const isAdmin=window.INDUSTEC_AUTH?.getUser?.()?.role==='Administrador';
+  const links=isAdmin?[['programacion','+ Programar visita'],['registros','Registro técnico'],['informe','Preparar informe']]:[['registros','Registrar actividad'],['observaciones','Observaciones'],['historial','Consultar historial']];
+  for(const [target,label] of links){
+   const button=document.createElement('button');button.type='button';button.textContent=label;
+   button.onclick=()=>go(target);actions.append(button);
+  }
+  hero.append(left,actions);main.prepend(hero);
+ }
  if(main&&(active==='observaciones'||active==='pendientes'||active==='historial'||active==='evidencias')){
   const isObs=active==='observaciones'||active==='pendientes';
   const opts=isObs?[['observaciones','Registrar observaciones'],['pendientes','Resolver pendientes']]:[['historial','Trabajos e historial'],['evidencias','Galería de evidencias']];
