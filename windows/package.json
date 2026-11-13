@@ -1,0 +1,58 @@
+{
+  "name": "industec-os-windows-beta",
+  "version": "0.9.0",
+  "private": true,
+  "description": "INDUSTEC OS para Windows, versión de pruebas",
+  "main": "main.cjs",
+  "author": "Industrial Technology AJ E.I.R.L.",
+  "license": "UNLICENSED",
+  "scripts": {
+    "pack:windows": "electron-builder --win nsis portable --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.3.2",
+    "electron-builder": "26.18.1"
+  },
+  "build": {
+    "appId": "pe.com.industecaj.industecos.desktop",
+    "productName": "INDUSTEC OS Beta",
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.cjs",
+      "web/**/*",
+      "assets/industec.ico",
+      "package.json"
+    ],
+    "win": {
+      "icon": "assets/industec.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "INDUSTEC-OS-v0.9-Windows-${version}-${arch}-${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "INDUSTEC OS Beta"
+    },
+    "portable": {
+      "artifactName": "INDUSTEC-OS-v0.9-Windows-Portable-${version}-${arch}.${ext}"
+    },
+    "publish": null
+  }
+}
