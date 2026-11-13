@@ -19,7 +19,7 @@ async function upload(){const api=window.OS08_CLOUD;if(!api?.hasSession())throw 
  }
  for(const r of regs){if(!r.id||m['reg-entry:'+r.id])continue;
  let jobId=r.programacionId?m['task:'+r.programacionId]:null;
- if(!jobId&&!canCreateJobs)throw Error('El técnico debe seleccionar una programación sincronizada del Administrador. Recupera primero sus trabajos de Supabase.');
+ if(!jobId&&!canCreateJobs)continue; // No subir registros anteriores o independientes sin una programación remota.
  if(!jobId){const job=await api.db('/jobs',{method:'POST',headers:{Prefer:'return=representation'},body:{organization_id:p.organization_id,code:r.codigo||'RT-'+String(r.id).slice(0,24),title:r.cliente||'Registro independiente',service_type:r.tipo||'General',status:r.estado||'Registrado',created_by:api.userId()}});jobId=job?.[0]?.id;if(!jobId)throw Error('No se pudo crear trabajo independiente');jobs++}
  const x=await api.db('/job_entries',{method:'POST',headers:{Prefer:'return=representation'},body:{organization_id:p.organization_id,job_id:jobId,stage:'registro',description:r.descripcion||'',payload:{kind:'registro',localId:r.id,data:r},created_by:api.userId()}});m['reg-entry:'+r.id]=x?.[0]?.id;m['reg-job:'+r.id]=jobId;saveMap(m);entries++;
  }
