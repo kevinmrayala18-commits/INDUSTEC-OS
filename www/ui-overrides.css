@@ -110,3 +110,12 @@
  .industec-hero-actions{min-width:160px}
  .industec-hero-actions button{white-space:normal}
 }
+
+/* Recordar únicamente el correo, nunca la contraseña. */
+.v07-login-card .industec-remember{
+ display:flex;align-items:center;gap:9px;font-size:12px;font-weight:550;
+ color:#49677c;text-align:left;line-height:1.4;cursor:pointer
+}
+.v07-login-card .industec-remember input[type="checkbox"]{
+ width:17px;height:17px;flex:none;margin:0;accent-color:#0b709d;cursor:pointer
+}
