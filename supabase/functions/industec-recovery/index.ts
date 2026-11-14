@@ -35,8 +35,6 @@ Deno.serve(async (req: Request) => {
     const {data:prior,error:re}=await admin.from("account_recovery_requests").select("*").eq("user_id",authUser.id).maybeSingle();
     if(re)throw re;
     if(prior?.needs_admin)return respond(generic);
-    const now=Date.now();
-    if(prior?.last_requested_at&&now-Date.parse(prior.last_requested_at)<60000)return respond(generic);
     if((prior?.attempt_count||0)>=3){
       const {error}=await admin.from("account_recovery_requests").upsert({
         user_id:authUser.id,organization_id:profile.organization_id,
@@ -45,6 +43,9 @@ Deno.serve(async (req: Request) => {
       if(error)throw error;
       return respond(generic);
     }
+    // Las solicitudes de correo requieren un intervalo; la cuarta solicitud siempre se notifica.
+    const now=Date.now();
+    if(prior?.last_requested_at&&now-Date.parse(prior.last_requested_at)<60000)return respond(generic);
     // El correo se envía por el servicio oficial de recuperación de Supabase.
     const {error:resetError}=await admin.auth.resetPasswordForEmail(email);
     if(resetError)throw resetError;
