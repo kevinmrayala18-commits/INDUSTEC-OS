@@ -150,7 +150,7 @@ async function updatePassword(newPassword){
 async function updateEmail(nextEmail){
  const current=await ensureSession(),c=base();
  const email=String(nextEmail||'').trim().toLowerCase();
- if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('Escribe un correo electrónico válido');
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.endsWith('@industec.com'))throw Error('Escribe un correo electrónico real para recuperación. @industec.com solo se usa como identificador interno.');
  const res=await fetch(c.url+'/auth/v1/user',{method:'PUT',
   headers:{apikey:c.key,Authorization:'Bearer '+current.access_token,'Content-Type':'application/json'},
   body:JSON.stringify({email})});
