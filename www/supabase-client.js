@@ -116,11 +116,14 @@ async function team(action,payload={}){
 }
 async function sendPasswordRecovery(email){
  const c=base();
- const res=await fetch(c.url+'/auth/v1/recover',{method:'POST',headers:{apikey:c.key,'Content-Type':'application/json'},
-  body:JSON.stringify({email:String(email).trim()})});
- // Respuesta genérica: no revelar la existencia de una cuenta.
- if(!res.ok&&res.status!==429)console.warn('No fue posible enviar recuperación',res.status);
- return res.ok;
+ const res=await fetch(c.url+'/functions/v1/industec-recovery',{
+  method:'POST',
+  headers:{apikey:c.key,'Content-Type':'application/json'},
+  body:JSON.stringify({email:String(email).trim().toLowerCase()})
+ });
+ let data={};try{data=await res.json()}catch{}
+ if(!res.ok)throw Error(data.error||'No se pudo enviar la solicitud. Revisa tu conexión.');
+ return data;
 }
 async function updatePassword(newPassword){
  const s=await ensureSession();const c=base();
