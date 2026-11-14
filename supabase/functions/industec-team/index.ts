@@ -41,9 +41,16 @@ Deno.serve(async(req:Request)=>{
     if(action==="list"){
       const {data,error}=await admin.from("profiles").select("id,full_name,role,active,created_at").eq("organization_id",actor.organization_id).order("created_at",{ascending:true});
       if(error)throw error;
+      const ids=(data||[]).map(p=>p.id);
+      const aliasById=new Map<string,string>();
+      if(ids.length){
+        const {data:aliases,error:aliasError}=await admin.from("employee_logins").select("user_id,login_alias").in("user_id",ids);
+        if(aliasError)throw aliasError;
+        for(const a of aliases||[])aliasById.set(a.user_id,a.login_alias);
+      }
       const members=await Promise.all((data||[]).map(async (m)=>{
         const {data:authData}=await admin.auth.admin.getUserById(m.id);
-        return {...m,email:authData?.user?.email||""};
+        return {...m,login_alias:aliasById.get(m.id)||"",email:authData?.user?.email||""};
       }));
       return reply({members});
     }
@@ -58,7 +65,8 @@ Deno.serve(async(req:Request)=>{
           admin.from("profiles").select("full_name,role").eq("id",entry.user_id).maybeSingle(),
           admin.auth.admin.getUserById(entry.user_id)
         ]);
-        return {id:entry.user_id,name:profile.data?.full_name||"Personal",
+        const {data:login}=await admin.from("employee_logins").select("login_alias").eq("user_id",entry.user_id).maybeSingle();
+        return {id:entry.user_id,name:profile.data?.full_name||"Personal",login_alias:login?.login_alias||"",
           role:profile.data?.role||"",email:authData.data?.user?.email||"",
           attempts:entry.attempt_count,requested_at:entry.updated_at};
       }));
@@ -77,10 +85,15 @@ Deno.serve(async(req:Request)=>{
     if(action==="create"){
       const name=String(input.name||"").trim().slice(0,100);
       const email=String(input.email||"").trim().toLowerCase().slice(0,250);
+      const loginAlias=String(input.login_alias||"").trim().toLowerCase().slice(0,64);
       const password=String(input.password||"");
       const role=String(input.role||"Técnico");
-      if(name.length<3||!/.+@.+\..+/.test(email)||password.length<10||password.length>128||!allowedRoles.has(role))
-        return reply({error:"Introduce nombre, correo válido y contraseña de al menos 10 caracteres; el rol debe ser Técnico o Supervisor"},400);
+      if(name.length<3||!/.+@.+\..+/.test(email)||email.endsWith("@industec.com")||
+        !/^[a-z][a-z0-9._-]{2,31}@industec\.com$/.test(loginAlias)||
+        password.length<10||password.length>128||!allowedRoles.has(role))
+        return reply({error:"Completa nombre, identificador interno usuario@industec.com, correo real de recuperación, contraseña de 10 caracteres y rol Técnico o Supervisor"},400);
+      const {data:reserved}=await admin.from("employee_logins").select("user_id").eq("login_alias",loginAlias).maybeSingle();
+      if(reserved)return reply({error:"Este identificador ya está registrado"},409);
       const {data:created,error:authError}=await admin.auth.admin.createUser({
         email,password,email_confirm:true,user_metadata:{full_name:name}
       });
@@ -91,7 +104,15 @@ Deno.serve(async(req:Request)=>{
         await admin.auth.admin.deleteUser(created.user.id);
         throw insertError;
       }
-      return reply({ok:true,user:{id:created.user.id,full_name:name,role,email}});
+      const {error:aliasError}=await admin.from("employee_logins").insert({
+        user_id:created.user.id,organization_id:actor.organization_id,login_alias:loginAlias
+      });
+      if(aliasError){
+        await admin.auth.admin.deleteUser(created.user.id);
+        if(aliasError.code==="23505")return reply({error:"El identificador interno ya está ocupado"},409);
+        throw aliasError;
+      }
+      return reply({ok:true,user:{id:created.user.id,full_name:name,role,email,login_alias:loginAlias}});
     }
     if(action==="reset_password"){
       const id=String(input.id||"");
