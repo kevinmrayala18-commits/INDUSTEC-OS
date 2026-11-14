@@ -3,6 +3,7 @@
 'use strict';
 const USER_KEY='industec_os_v07_users';
 const SESSION_KEY='industec_os_v07_session';
+const REMEMBER_KEY='industec_os_remember_email_v09';
 const ROLE_PRESETS={
  'Administrador':['usuarios','programacion','asignar','registros','observaciones','historial','informes','aprobar','costos','respaldo'],
  'Supervisor':['asignar','registros','observaciones','historial','informes','revisar'],
@@ -19,8 +20,13 @@ function initialUsers(){if(load().length)return;save([{id:'admin',name:'Administ
 function login(){
  document.getElementById('v07-login')?.remove();
  const root=document.createElement('div');root.id='v07-login';root.className='v07-login';
- root.innerHTML=`<form id="v07-login-form" class="v07-login-card"><img src="assets/isotipo.jpg" alt="Logo"><h2>Acceso a INDUSTEC OS</h2><p>Automatización y Electricidad Industrial</p><p>INDUSTRIAL TECHNOLOGY AJ E.I.R.L.</p><label>Usuario local o correo de empresa<input id="v07-login-name" autocomplete="username" required placeholder="correo@empresa.com"></label><label>Contraseña<input id="v07-pin" type="password" autocomplete="current-password" required placeholder="Contraseña"></label><button class="btn" type="submit">Ingresar</button><p id="v07-login-msg" role="status"></p><div class="industec-access-links"><button type="button" id="v07-recover">Recuperar contraseña</button><button type="button" id="v07-request">Solicitar cuenta técnica</button></div><p class="small">Para compartir trabajos entre dispositivos usa el correo de empresa. Las cuentas locales no se sincronizan.</p></form>`;
+ root.innerHTML=`<form id="v07-login-form" class="v07-login-card"><img src="assets/isotipo.jpg" alt="Logo"><h2>Acceso a INDUSTEC OS</h2><p>Automatización y Electricidad Industrial</p><p>INDUSTRIAL TECHNOLOGY AJ E.I.R.L.</p><label>Correo de empresa o usuario de demostración<input id="v07-login-name" autocomplete="username" required placeholder="usuario@empresa.com"></label><label>Contraseña<input id="v07-pin" type="password" autocomplete="current-password" required placeholder="Contraseña"></label><label class="industec-remember"><input id="v07-remember" type="checkbox"> Recordar mi correo en este dispositivo</label><button class="btn" type="submit">Ingresar</button><p id="v07-login-msg" role="status"></p><div class="industec-access-links"><button type="button" id="v07-recover">Recuperar contraseña</button><button type="button" id="v07-request">Solicitar cuenta técnica</button></div><p class="small">El administrador principal crea las cuentas de empresa. Solo estas cuentas comparten trabajos y evidencias entre dispositivos; el acceso local es demostrativo.</p></form>`;
  document.body.appendChild(root);
+ const remembered=localStorage.getItem(REMEMBER_KEY)||'';
+ if(remembered.includes('@')){
+  root.querySelector('#v07-login-name').value=remembered;
+  root.querySelector('#v07-remember').checked=true;
+ }
  root.querySelector('form').onsubmit=async e=>{
  e.preventDefault();
  const loginName=root.querySelector('#v07-login-name').value.trim().toLowerCase();
@@ -40,6 +46,9 @@ function login(){
    u=load().find(x=>x.active!==false&&x.login.toLowerCase()===loginName&&x.pin===password);
    if(!u)throw Error('Usuario o contraseña incorrectos en este dispositivo');
   }
+  const remember=root.querySelector('#v07-remember').checked;
+  if(remember&&loginName.includes('@'))localStorage.setItem(REMEMBER_KEY,loginName);
+  else localStorage.removeItem(REMEMBER_KEY);
   current=u;sessionStorage.setItem(SESSION_KEY,u.id);root.remove();
   opened=true;entering=false;page='inicio';render();welcome(u);
   if(u.remote&&window.OS09_SYNC?.download){
@@ -53,7 +62,7 @@ root.querySelector('#v07-recover').onclick=async()=>{
  const email=root.querySelector('#v07-login-name').value.trim();
  const out=root.querySelector('#v07-login-msg');
  if(!email.includes('@')){out.textContent='Escribe tu correo empresarial para recuperar el acceso.';return}
- try{await window.OS08_CLOUD.sendPasswordRecovery(email);out.textContent='Si existe esa cuenta, recibirás instrucciones de recuperación en tu correo.'}
+ try{const result=await window.OS08_CLOUD.sendPasswordRecovery(email);out.textContent=result?.message||'Si existe la cuenta recibirás instrucciones. Después de tres solicitudes, el administrador debe autorizar nuevas recuperaciones.'}
  catch(err){out.textContent='No se pudo enviar la recuperación; comprueba tu conexión.'}
 };
 root.querySelector('#v07-request').onclick=()=>{root.querySelector('#v07-login-msg').textContent='Solicita al administrador que registre tu nombre y correo en Configuración → Usuarios. Solo se habilitan cuentas técnicas o de supervisión autorizadas.'};
