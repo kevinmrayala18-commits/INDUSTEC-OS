@@ -86,9 +86,22 @@ async function request(path,{method='GET',body,token,headers={}}={}){
  if(!res.ok)throw Error(obj?.msg||obj?.message||obj?.error_description||'Error Supabase '+res.status);
  return obj;
 }
-async function signIn(email,password){
+async function signIn(identifier,password){
  if(restoreTask)await restoreTask;
- const result=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}});
+ const login=String(identifier||'').trim().toLowerCase();
+ let result;
+ if(login.endsWith('@industec.com')){
+  // La clave se verifica en Supabase Auth; el identificador no es un correo real.
+  const c=base();
+  const response=await fetch(c.url+'/functions/v1/industec-login',{
+   method:'POST',headers:{apikey:c.key,'Content-Type':'application/json'},
+   body:JSON.stringify({identifier:login,password})
+  });
+  result=await response.json().catch(()=>({}));
+  if(!response.ok)throw Error(result?.error||'No se pudo iniciar sesión');
+ }else{
+  result=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email:login,password}});
+ }
  saveSession(result);
  await storeRefresh(result.refresh_token);
  return {user:result.user};
