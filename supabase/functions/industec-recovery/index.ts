@@ -13,7 +13,8 @@ Deno.serve(async (req: Request) => {
   if(req.method !== "POST") return respond({error:"Método no permitido"},405);
   let input: Record<string,unknown> = {};
   try {input = await req.json()} catch {return respond(generic)}
-  const email = String(input.email||"").trim().toLowerCase().slice(0,250);
+  const identifier = String(input.email||"").trim().toLowerCase().slice(0,250);
+  let email = identifier;
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return respond({error:"Introduce un correo electrónico válido"},400);
   const url = Deno.env.get("SUPABASE_URL")||"";
   const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
@@ -22,11 +23,26 @@ Deno.serve(async (req: Request) => {
     const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
     // La respuesta es deliberadamente idéntica para correos existentes y no existentes.
     let authUser: {id:string,email?:string}|undefined;
-    for(let page=1;page<=10&&!authUser;page++){
-      const {data,error}=await admin.auth.admin.listUsers({page,perPage:100});
-      if(error) throw error;
-      authUser=data.users?.find(u=>u.email?.trim().toLowerCase()===email);
-      if((data.users?.length||0)<100)break;
+    if(identifier.endsWith("@industec.com")){
+      // Buscar alias en servidor sin revelar el correo real de recuperación.
+      const {data:alias,error:aliasError}=await admin.from("employee_logins")
+        .select("user_id").eq("login_alias",identifier).maybeSingle();
+      if(aliasError)throw aliasError;
+      if(alias){
+        const {data:account,error:userError}=await admin.auth.admin.getUserById(alias.user_id);
+        if(userError)throw userError;
+        if(account.user?.email){
+          authUser=account.user;
+          email=account.user.email.toLowerCase();
+        }
+      }
+    }else{
+      for(let page=1;page<=10&&!authUser;page++){
+        const {data,error}=await admin.auth.admin.listUsers({page,perPage:100});
+        if(error) throw error;
+        authUser=data.users?.find(u=>u.email?.trim().toLowerCase()===email);
+        if((data.users?.length||0)<100)break;
+      }
     }
     if(!authUser) return respond(generic);
     const {data:profile,error:pe}=await admin.from("profiles").select("organization_id,active").eq("id",authUser.id).maybeSingle();
