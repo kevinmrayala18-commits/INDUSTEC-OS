@@ -20,7 +20,7 @@ function initialUsers(){if(load().length)return;save([{id:'admin',name:'Administ
 function login(){
  document.getElementById('v07-login')?.remove();
  const root=document.createElement('div');root.id='v07-login';root.className='v07-login';
- root.innerHTML=`<form id="v07-login-form" class="v07-login-card"><img src="assets/isotipo.jpg" alt="Logo"><h2>Acceso a INDUSTEC OS</h2><p>Automatización y Electricidad Industrial</p><p>INDUSTRIAL TECHNOLOGY AJ E.I.R.L.</p><label>Correo de empresa o usuario de demostración<input id="v07-login-name" autocomplete="username" required placeholder="usuario@empresa.com"></label><label>Contraseña<input id="v07-pin" type="password" autocomplete="current-password" required placeholder="Contraseña"></label><label class="industec-remember"><input id="v07-remember" type="checkbox"> Recordar mi correo en este dispositivo</label><button class="btn" type="submit">Ingresar</button><p id="v07-login-msg" role="status"></p><div class="industec-access-links"><button type="button" id="v07-recover">Recuperar contraseña</button><button type="button" id="v07-request">Solicitar cuenta técnica</button></div><p class="small">El administrador principal crea las cuentas de empresa. Solo estas cuentas comparten trabajos y evidencias entre dispositivos; el acceso local es demostrativo.</p></form>`;
+ root.innerHTML=`<form id="v07-login-form" class="v07-login-card"><img src="assets/isotipo.jpg" alt="Logo"><h2>Acceso a INDUSTEC OS</h2><p>Automatización y Electricidad Industrial</p><p>INDUSTRIAL TECHNOLOGY AJ E.I.R.L.</p><label>Usuario INDUSTEC o correo del administrador<input id="v07-login-name" autocomplete="username" required placeholder="usuario@industec.com"></label><label>Contraseña<input id="v07-pin" type="password" autocomplete="current-password" required placeholder="Contraseña"></label><label class="industec-remember"><input id="v07-remember" type="checkbox"> Recordar mi usuario en este dispositivo</label><button class="btn" type="submit">Ingresar</button><p id="v07-login-msg" role="status"></p><div class="industec-access-links"><button type="button" id="v07-recover">Recuperar contraseña</button><button type="button" id="v07-request">Solicitar cuenta técnica</button></div><p class="small">Los usuarios @industec.com son identificadores internos, no buzones de correo. Las cuentas autorizadas comparten trabajos entre dispositivos; admin local es demostrativo.</p></form>`;
  document.body.appendChild(root);
  const remembered=localStorage.getItem(REMEMBER_KEY)||'';
  if(remembered.includes('@')){
@@ -61,11 +61,11 @@ function login(){
 root.querySelector('#v07-recover').onclick=async()=>{
  const email=root.querySelector('#v07-login-name').value.trim();
  const out=root.querySelector('#v07-login-msg');
- if(!email.includes('@')){out.textContent='Escribe tu correo empresarial para recuperar el acceso.';return}
+ if(!email.includes('@')){out.textContent='Escribe tu usuario interno o el correo real de la cuenta para solicitar recuperación.';return}
  try{const result=await window.OS08_CLOUD.sendPasswordRecovery(email);out.textContent=result?.message||'Si existe la cuenta recibirás instrucciones. Después de tres solicitudes, el administrador debe autorizar nuevas recuperaciones.'}
  catch(err){out.textContent='No se pudo enviar la recuperación; comprueba tu conexión.'}
 };
-root.querySelector('#v07-request').onclick=()=>{root.querySelector('#v07-login-msg').textContent='Solicita al administrador que registre tu nombre y correo en Configuración → Usuarios. Solo se habilitan cuentas técnicas o de supervisión autorizadas.'};
+root.querySelector('#v07-request').onclick=()=>{root.querySelector('#v07-login-msg').textContent='Pide al administrador que cree tu identificador @industec.com, vinculado a un correo real de recuperación, en Configuración → Usuarios.'};
 }
 function welcome(user){
  const name=String(user.name||user.login||'').trim();
