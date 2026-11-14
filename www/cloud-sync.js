@@ -29,7 +29,7 @@ async function upload(){const api=window.OS08_CLOUD;if(!api?.hasSession())throw 
   if(!o.id||!o.registroId)continue;
   const jobId=m['reg-job:'+o.registroId]||m['task:'+regs.find(r=>String(r.id)===String(o.registroId))?.programacionId];
   if(!jobId)continue;
-  const body={organization_id:p.organization_id,job_id:jobId,stage:'observaciones',
+  const body={organization_id:p.organization_id,job_id:jobId,stage:'observacion',
    description:o.detalle||o.solucion||'',payload:{kind:'observacion',localId:o.id,data:o},
    created_by:api.userId()};
   if(!m['observation-entry:'+o.id]){
