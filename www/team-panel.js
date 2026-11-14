@@ -14,10 +14,11 @@ function mount(){
   usersPanel.hidden=true; // Se conservan en almacenamiento; no mezclar cuentas locales con cuentas de empresa.
  }
  const section=document.createElement('section');section.className='panel industec-team-panel';
- section.innerHTML='<h2>Personal y cuentas de empresa</h2><p class="hint">Cuentas reales disponibles en Windows, tablet y celular. Solo un administrador remoto crea y habilita técnicos y supervisores.</p>'+
+ section.innerHTML='<h2>Personal y cuentas de empresa</h2><p class="hint">El usuario @industec.com es un identificador interno, no un correo real. Registra también un correo verdadero para recuperar contraseñas. El Administrador crea Técnicos y Supervisores que pueden acceder desde Windows y Android.</p>'+
  '<form id="team-create"><div class="formgrid">'+
  '<label>Nombre completo<input name="name" required minlength="3" maxlength="100"></label>'+
- '<label>Correo de acceso (debe recibir mensajes)<input name="email" required type="email" placeholder="tecnico@tuempresa.com"></label>'+
+ '<label>Usuario interno para ingresar<input name="login_alias" required type="text" pattern="[A-Za-z][A-Za-z0-9._-]{2,31}@industec[.]com" placeholder="tecnico@industec.com" autocomplete="off"></label>'+
+ '<label>Correo real para recuperación<input name="email" required type="email" placeholder="correo.personal@ejemplo.com"></label>'+
  '<label>Contraseña temporal (mínimo 10 caracteres)<input name="password" required minlength="10" type="password" autocomplete="new-password"></label>'+
  '<label>Nivel de autoridad<select name="role"><option>Técnico</option><option>Supervisor</option></select></label></div>'+
  '<button class="btn" type="submit">Crear cuenta de empresa</button></form>'+
@@ -36,7 +37,7 @@ function mount(){
    const requests=result.requests||[];
    recoverList.innerHTML=requests.length?requests.map(person=>
     '<article class="row"><div><strong>'+esc(person.name)+'</strong><small>'+
-    esc(person.email)+' · '+esc(person.role)+' · 3 recuperaciones usadas</small></div>'+
+    esc(person.login_alias||person.email)+' · '+esc(person.role)+' · 3 recuperaciones usadas</small></div>'+
     '<button class="btn secondary" type="button" data-recovery-id="'+esc(person.id)+'">Autorizar recuperación</button></article>'
    ).join(''):'<p>No hay solicitudes pendientes.</p>';
    recoverList.querySelectorAll('[data-recovery-id]').forEach(button=>button.onclick=async()=>{
@@ -62,7 +63,7 @@ function mount(){
    list.innerHTML=members.length?members.map(member=>{
     const name=esc(member.full_name||'Sin nombre'),role=esc(member.role),status=member.active?'Activo':'Inactivo';
     const action=member.role==='Administrador'?'':'<button class="btn secondary" type="button" data-team-id="'+esc(member.id)+'" data-team-active="'+(member.active?'1':'0')+'">'+(member.active?'Desactivar':'Activar')+'</button> <button class="btn secondary" type="button" data-team-reset="'+esc(member.id)+'">Nueva clave</button>';
-    return '<article class="row"><div><strong>'+name+'</strong><small>'+esc(member.email||'Sin correo')+' · '+role+' · '+status+'</small></div><div>'+action+'</div></article>';
+    return '<article class="row"><div><strong>'+name+'</strong><small>Usuario: '+esc(member.login_alias||'Administrador principal')+' · Correo de recuperación: '+esc(member.email||'Sin correo')+' · '+role+' · '+status+'</small></div><div>'+action+'</div></article>';
    }).join(''):'<p>No hay personal registrado.</p>';
    list.querySelectorAll('[data-team-id]').forEach(button=>button.onclick=async()=>{
     if(!confirm('¿Cambiar el acceso de este usuario de empresa?'))return;
@@ -93,7 +94,7 @@ function mount(){
   const data=Object.fromEntries(new FormData(form));
   try{
    const result=await window.OS08_CLOUD.team('create',data);
-   state.textContent='Cuenta creada: '+result.user.full_name+' ('+result.user.email+'). Ahora puede entrar en otro equipo.';
+   state.textContent='Cuenta creada: '+result.user.full_name+' · Usuario: '+result.user.login_alias+'. Puede ingresar con ese identificador desde Windows y Android.';
    form.reset();await refresh();
   }catch(error){state.textContent='No se creó la cuenta: '+error.message}
   finally{button.disabled=false}
