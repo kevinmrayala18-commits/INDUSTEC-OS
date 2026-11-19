@@ -14,13 +14,13 @@ function mount(){
   usersPanel.hidden=true; // Se conservan en almacenamiento; no mezclar cuentas locales con cuentas de empresa.
  }
  const section=document.createElement('section');section.className='panel industec-team-panel';
- section.innerHTML='<h2>Personal y cuentas de empresa</h2><p class="hint">El usuario @industec.com es un identificador interno, no un correo real. Registra también un correo verdadero para recuperar contraseñas. El Administrador crea Técnicos y Supervisores que pueden acceder desde Windows y Android.</p>'+
+ section.innerHTML='<h2>Personal y cuentas de empresa</h2><p class="hint">El usuario @industec.com es un identificador interno, no un correo real. Registra también un correo verdadero para recuperar contraseñas. El Administrador principal puede crear Técnicos, Supervisores y otros Administradores con permisos completos. La cuenta principal se conserva como cuenta madre.</p>'+
  '<form id="team-create"><div class="formgrid">'+
  '<label>Nombre completo<input name="name" required minlength="3" maxlength="100"></label>'+
  '<label>Usuario interno para ingresar<input name="login_alias" required type="text" pattern="[A-Za-z][A-Za-z0-9._-]{2,31}@industec[.]com" placeholder="tecnico@industec.com" autocomplete="off"></label>'+
  '<label>Correo real para recuperación<input name="email" required type="email" placeholder="correo.personal@ejemplo.com"></label>'+
  '<label>Contraseña temporal (mínimo 10 caracteres)<input name="password" required minlength="10" type="password" autocomplete="new-password"></label>'+
- '<label>Nivel de autoridad<select name="role"><option>Técnico</option><option>Supervisor</option></select></label></div>'+
+ '<label>Nivel de autoridad<select name="role"><option>Técnico</option><option>Supervisor</option><option>Administrador</option></select></label></div>'+
  '<button class="btn" type="submit">Crear cuenta de empresa</button></form>'+
  '<p id="team-state" role="status"></p><div class="industec-team-list"><h3>Usuarios registrados en Supabase</h3>'+
  '<button type="button" class="btn secondary" id="team-refresh">Actualizar usuarios</button>'+
