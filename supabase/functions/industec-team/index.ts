@@ -7,7 +7,7 @@ const cors={
   "Content-Type":"application/json"
 };
 const reply=(payload:unknown,status=200)=>new Response(JSON.stringify(payload),{status,headers:cors});
-const allowedRoles=new Set(["Técnico","Supervisor"]);
+const allowedRoles=new Set(["Técnico","Supervisor","Administrador"]);
 
 Deno.serve(async(req:Request)=>{
   if(req.method==="OPTIONS")return new Response(null,{headers:cors,status:204});
@@ -91,7 +91,7 @@ Deno.serve(async(req:Request)=>{
       if(name.length<3||!/.+@.+\..+/.test(email)||email.endsWith("@industec.com")||
         !/^[a-z][a-z0-9._-]{2,31}@industec\.com$/.test(loginAlias)||
         password.length<10||password.length>128||!allowedRoles.has(role))
-        return reply({error:"Completa nombre, identificador interno usuario@industec.com, correo real de recuperación, contraseña de 10 caracteres y rol Técnico o Supervisor"},400);
+        return reply({error:"Completa nombre, identificador interno usuario@industec.com, correo real de recuperación, contraseña de 10 caracteres y un rol válido"},400);
       const {data:reserved}=await admin.from("employee_logins").select("user_id").eq("login_alias",loginAlias).maybeSingle();
       if(reserved)return reply({error:"Este identificador ya está registrado"},409);
       const {data:created,error:authError}=await admin.auth.admin.createUser({
