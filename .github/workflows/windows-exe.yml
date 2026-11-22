@@ -13,7 +13,7 @@ concurrency:
   group: industec-windows-${{ github.ref }}
   cancel-in-progress: true
 permissions:
-  contents: read
+  contents: write
 jobs:
   windows:
     runs-on: windows-latest
@@ -49,10 +49,10 @@ jobs:
       - name: Crear EXE instalable y EXE portable
         working-directory: windows
         run: npm run pack:windows
-      - name: Publicar ejecutables Windows
-        uses: actions/upload-artifact@v4
-        with:
-          name: INDUSTEC-OS-v0.9-Windows-Beta
-          path: windows/dist/*.exe
-          if-no-files-found: error
-          retention-days: 14
+      - name: Publicar EXE en Releases (sin consumir cuota de Actions)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $tag = "industec-windows-${{ github.run_number }}-${{ github.run_attempt }}"
+          gh release create $tag windows/dist/*.exe --repo $env:GITHUB_REPOSITORY --title "INDUSTEC OS Windows Beta #${{ github.run_number }}" --notes "Compilación automática desde main. Commit: ${{ github.sha }}. Incluye instalador y versión portable." --prerelease
