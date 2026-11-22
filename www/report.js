@@ -34,7 +34,7 @@ function r62Preview(){
  }
  function plainBlock(node){
   const tag=/^(H1|H2|H3|P|BLOCKQUOTE|LI)$/.test(node.tagName)?node.tagName.toLowerCase():'p';
-  const text=(node.textContent||'').replace(/\\s+/g,' ').trim();
+  const text=(node.textContent||'').replace(/\s+/g,' ').trim();
   if(!text){const empty=node.cloneNode(false);body.appendChild(empty);if(!fits()){body.removeChild(empty);newPage();body.appendChild(empty)}return}
   const words=text.split(' ');let current='',part=node.cloneNode(false);
   part.removeAttribute('contenteditable');
