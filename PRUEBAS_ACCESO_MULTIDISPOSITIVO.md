@@ -16,9 +16,10 @@
 4. Cierra sesión y entra con `tecnico.prueba@industec.com` y contraseña en la APK Android. Repite en Windows; debe mostrarse el mismo perfil.
 5. Verifica permisos: Técnico no puede crear Administradores, gestionar empleados ni consultar costos; Supervisor y Administrador conservan sus capacidades.
 6. Desde Administrador, crea una visita de prueba en Windows y sincronízala. Desde Técnico en Android, recupera el trabajo, documenta una foto y una observación; sincroniza y verifica la información en Windows.
-7. Activa **Recordar mi usuario**. Al cerrar sesión debe mantenerse solo el identificador, no la contraseña.
-8. Verifica la recuperación con un **correo propio de prueba**. El enlace recibido debe permitir cambiar contraseña, y desde la cuarta solicitud el administrador debe poder autorizar nuevas recuperaciones. No abuses de envíos: existen límites de correo del proveedor.
-9. Prueba sin conexión: comprueba que la información local se conserva y aparece como pendiente de sincronización. Reconecta y verifica antes de eliminar nada.
+7. Desde una segunda cuenta de Técnico, recupera la observación, registra la solución con fotografías y sincroniza. Comprueba que la primera cuenta vea la solución y que la galería distinga las fotos del hallazgo de las fotos posteriores a la corrección.
+8. Activa **Recordar mi usuario**. Al cerrar sesión debe mantenerse solo el identificador, no la contraseña.
+9. Verifica la recuperación con un **correo propio de prueba**. El enlace recibido debe permitir cambiar contraseña, y desde la cuarta solicitud el administrador debe poder autorizar nuevas recuperaciones. No abuses de envíos: existen límites de correo del proveedor.
+10. Prueba sin conexión: comprueba que la información local se conserva y aparece como pendiente de sincronización. Reconecta y verifica antes de eliminar nada.
 
 ## Límites importantes
 - El código y las funciones están implementados, pero **no hay validación manual completa** de inicio por alias en Windows y Android, ni de entrega/consumo de correos de recuperación.
