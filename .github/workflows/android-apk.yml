@@ -6,11 +6,11 @@ on:
 concurrency:
   group: industec-android-${{ github.ref }}
   cancel-in-progress: true
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -47,7 +47,7 @@ jobs:
         run: |
           python -m pip install --quiet Pillow
           python - <<'PY'
-          from PIL import Image,ImageOps,ImageDraw
+          from PIL import Image,ImageOps
           from pathlib import Path
           src=Image.open('www/assets/logo-integrado.png').convert('RGBA')
           for density,size in [('mdpi',48),('hdpi',72),('xhdpi',96),('xxhdpi',144),('xxxhdpi',192)]:
@@ -62,9 +62,9 @@ jobs:
       - name: Compilar APK de pruebas
         working-directory: android
         run: chmod +x gradlew && ./gradlew assembleDebug
-      - name: Publicar APK descargable
-        uses: actions/upload-artifact@v4
-        with:
-          name: INDUSTEC-OS-v0.9-Android-Beta
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+      - name: Publicar APK en Releases (sin consumir cuota de Actions)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="industec-android-${{ github.run_number }}-${{ github.run_attempt }}"
+          gh release create "$TAG" android/app/build/outputs/apk/debug/app-debug.apk --repo "$GITHUB_REPOSITORY" --title "INDUSTEC OS Android Beta #${{ github.run_number }}" --notes "Compilación automática desde main. Commit: ${{ github.sha }}. APK de pruebas." --prerelease
