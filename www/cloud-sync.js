@@ -66,7 +66,13 @@ async function upload(){const api=window.OS08_CLOUD;if(!api?.hasSession())throw 
   const ext=match[1]==='image/png'?'png':match[1]==='image/webp'?'webp':'jpg';
   const path=p.organization_id+'/'+jobId+'/'+pic.id+'.'+ext;
   await api.uploadFile('industec-evidencias',path,new Blob([bytes],{type:match[1]}));
-  const saved=await api.db('/evidence',{method:'POST',headers:{Prefer:'return=representation'},body:{organization_id:p.organization_id,job_id:jobId,entry_id:m['reg-entry:'+pic.registroId]||null,storage_path:path,caption:pic.nota||'',created_by:api.userId()}});
+  const photoRef=String(pic.observacionId||'');
+  const observationId=photoRef.startsWith('solucion:')?photoRef.slice(9):photoRef;
+  const entryId=photoRef.startsWith('solucion:')
+   ?(m['solution-entry:'+observationId]||m['observation-entry:'+observationId]||m['reg-entry:'+pic.registroId]||null)
+   :photoRef?(m['observation-entry:'+observationId]||m['reg-entry:'+pic.registroId]||null)
+   :(m['reg-entry:'+pic.registroId]||null);
+  const saved=await api.db('/evidence',{method:'POST',headers:{Prefer:'return=representation'},body:{organization_id:p.organization_id,job_id:jobId,entry_id:entryId,storage_path:path,caption:pic.nota||'',created_by:api.userId()}});
   if(saved?.[0]?.id){m['photo:'+pic.id]=saved[0].id;saveMap(m);images++;}
  }
  const drafts=(()=>{try{return JSON.parse(localStorage.getItem(DOC)||'{}')}catch{return {}}})();
@@ -81,7 +87,7 @@ async function blobDataURL(blob){return new Promise((resolve,reject)=>{const rea
 async function download(){
  const api=window.OS08_CLOUD;if(!api?.hasSession())throw Error('Primero inicia sesión remota.');
  const p=await api.profile(),org=encodeURIComponent(p.organization_id);
- const rows=await api.db('/job_entries?select=id,job_id,stage,payload&organization_id=eq.'+org+'&order=created_at.asc&limit=1000');
+ const rows=await api.db('/job_entries?select=id,job_id,stage,payload,created_by&organization_id=eq.'+org+'&order=created_at.asc&limit=1000');
  const m=mapping();let added=0,restoredPhotos=0,restoredReports=0,failedPhotos=0;
  const entryToLocal=new Map(),jobToLocal=new Map();
  for(const [kind,key] of [['programacion',TASK],['registro',REG]]){
@@ -93,7 +99,7 @@ async function download(){
   }
   localStorage.setItem(key,JSON.stringify(a));
  }
- const localObs=local(OBS),knownObs=new Set(localObs.map(o=>String(o.id)));
+ const localObs=local(OBS),knownObs=new Set(localObs.map(o=>String(o.id))),entryPhotoRef=new Map();
  for(const e of rows){
   if(e.payload?.kind!=='observacion'||!e.payload.data||!e.payload.localId)continue;
   const lid=String(e.payload.localId);
@@ -103,6 +109,8 @@ async function download(){
    if(existing&&e.payload.data?.estado==='Resuelta'&&existing.estado!=='Resuelta')Object.assign(existing,e.payload.data);
   }
   m['observation-entry:'+lid]=e.id;
+  if(e.payload.data?.registroId)entryToLocal.set(String(e.id),String(e.payload.data.registroId));
+  entryPhotoRef.set(String(e.id),lid);
  }
  // Aplicar las soluciones posteriores a la observación original. La etapa solucion
  // puede haber sido creada por otro técnico, sin exigir que sea dueño de la observación.
@@ -114,6 +122,9 @@ async function download(){
   else if(solution.estado==='Resuelta'&&(!existing.resueltoEn||String(solution.resueltoEn||'')>=String(existing.resueltoEn||''))){
    Object.assign(existing,solution);
   }
+  m['solution-entry:'+lid]=e.id;
+  if(solution.registroId)entryToLocal.set(String(e.id),String(solution.registroId));
+  entryPhotoRef.set(String(e.id),'solucion:'+lid);
  }
  localStorage.setItem(OBS,JSON.stringify(localObs));
  // Las fotos se descargan del bucket privado, no solo de la tabla.
@@ -129,7 +140,7 @@ async function download(){
    const blob=await api.downloadFile('industec-evidencias',ev.storage_path);
    if(!blob.type.startsWith('image/'))throw Error('Archivo no es imagen');
    const data=await blobDataURL(blob);
-   pics.push({id:photoId,registroId:recordId,data,nota:ev.caption||'',creadoEn:ev.created_at||new Date().toISOString()});
+   pics.push({id:photoId,registroId:recordId,observacionId:entryPhotoRef.get(String(ev.entry_id))||'',data,nota:ev.caption||'',creadoEn:ev.created_at||new Date().toISOString()});
    known.add(photoId);m['photo:'+photoId]=ev.id;restoredPhotos++;
   }catch(err){failedPhotos++;console.warn('No se pudo recuperar evidencia',ev.id,err)}
  }
