@@ -24,13 +24,14 @@ async function upload(){const api=window.OS08_CLOUD;if(!api?.hasSession())throw 
  const x=await api.db('/job_entries',{method:'POST',headers:{Prefer:'return=representation'},body:{organization_id:p.organization_id,job_id:jobId,stage:'registro',description:r.descripcion||'',payload:{kind:'registro',localId:r.id,data:r},created_by:api.userId()}});m['reg-entry:'+r.id]=x?.[0]?.id;m['reg-job:'+r.id]=jobId;saveMap(m);entries++;
  }
  
- // Cada observación tiene su etapa independiente. Las soluciones actualizan la misma etapa.
+ // Las observaciones y sus soluciones se guardan como etapas separadas.
+ // Así un técnico distinto al creador puede documentar el cierre sin modificar una fila ajena.
  for(const o of local(OBS)){
   if(!o.id||!o.registroId)continue;
   const jobId=m['reg-job:'+o.registroId]||m['task:'+regs.find(r=>String(r.id)===String(o.registroId))?.programacionId];
   if(!jobId)continue;
   const body={organization_id:p.organization_id,job_id:jobId,stage:'observacion',
-   description:o.detalle||o.solucion||'',payload:{kind:'observacion',localId:o.id,data:o},
+   description:o.detalle||'',payload:{kind:'observacion',localId:o.id,data:o},
    created_by:api.userId()};
   if(!m['observation-entry:'+o.id]){
    const created=await api.db('/job_entries',{method:'POST',headers:{Prefer:'return=representation'},body});
@@ -39,8 +40,18 @@ async function upload(){const api=window.OS08_CLOUD;if(!api?.hasSession())throw 
    await api.db('/job_entries?id=eq.'+encodeURIComponent(m['observation-entry:'+o.id]),{
     method:'PATCH',body:{payload:body.payload,description:body.description}});
   }
-  if(m['observation-entry:'+o.id]&&!m['observation-own:'+o.id]){
-   // Registrar el propietario solo para etapas nuevas. Etapas recuperadas se dejan intactas.
+  if(o.estado==='Resuelta'&&o.solucion){
+   const solutionKey='solution-entry:'+o.id+':'+api.userId();
+   const solutionBody={organization_id:p.organization_id,job_id:jobId,stage:'solucion',
+    description:o.solucion,payload:{kind:'solucion',localId:o.id,data:o},
+    created_by:api.userId()};
+   if(!m[solutionKey]){
+    const created=await api.db('/job_entries',{method:'POST',headers:{Prefer:'return=representation'},body:solutionBody});
+    if(created?.[0]?.id){m[solutionKey]=created[0].id;saveMap(m);entries++}
+   }else{
+    await api.db('/job_entries?id=eq.'+encodeURIComponent(m[solutionKey]),{
+     method:'PATCH',body:{payload:solutionBody.payload,description:solutionBody.description}});
+   }
   }
  }
 
@@ -92,6 +103,17 @@ async function download(){
    if(existing&&e.payload.data?.estado==='Resuelta'&&existing.estado!=='Resuelta')Object.assign(existing,e.payload.data);
   }
   m['observation-entry:'+lid]=e.id;
+ }
+ // Aplicar las soluciones posteriores a la observación original. La etapa solucion
+ // puede haber sido creada por otro técnico, sin exigir que sea dueño de la observación.
+ for(const e of rows){
+  if(e.payload?.kind!=='solucion'||!e.payload.data||!e.payload.localId)continue;
+  const lid=String(e.payload.localId),solution=e.payload.data;
+  let existing=localObs.find(o=>String(o.id)===lid);
+  if(!existing){localObs.push(solution);knownObs.add(lid);added++}
+  else if(solution.estado==='Resuelta'&&(!existing.resueltoEn||String(solution.resueltoEn||'')>=String(existing.resueltoEn||''))){
+   Object.assign(existing,solution);
+  }
  }
  localStorage.setItem(OBS,JSON.stringify(localObs));
  // Las fotos se descargan del bucket privado, no solo de la tabla.
