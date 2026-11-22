@@ -153,18 +153,54 @@ const reportDefaults=r=>{const t=getTasks().find(x=>x.id===r.programacionId),x=e
 const reportData=r=>({...reportDefaults(r),...reportDraftFor(r)});
 const reportText=v=>safe(String(v||'')).replace(/\n/g,'<br>');
 const reportSection=(title,content)=>`<section class="doc-section"><h3>${safe(title)}</h3><div>${content||'<span class="doc-empty">Sin información registrada</span>'}</div></section>`;
-function reportPages(r,d){const x=extra()[r.id]||{},t=getTasks().find(v=>v.id===r.programacionId),obs=linkedObs(r),pics=photos().filter(p=>String(p.registroId)===String(r.id));
+function reportPages(r,d){
+ const x=extra()[r.id]||{},t=getTasks().find(v=>v.id===r.programacionId),obs=linkedObs(r),pics=photos().filter(p=>String(p.registroId)===String(r.id));
  const table=(rows,headers)=>`<table class="doc-table"><thead><tr>${headers.map(h=>`<th>${safe(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${row.map(v=>`<td>${reportText(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
- const cover=`<h2>${reportText(d.numero)}</h2><div class="doc-meta"><div><b>Para:</b><span>${reportText(d.para)}</span></div><div><b>De:</b><span>${reportText(d.de)}</span></div><div><b>Asunto:</b><span>${reportText(d.asunto)}</span></div><div><b>Fecha:</b><span>${reportText(d.fecha)}</span></div></div><p>${reportText(d.saludo)}</p>${d.ubicacion?reportSection('UBICACIÓN',reportText(d.ubicacion)):''}${d.objetivo?reportSection('OBJETIVO',reportText(d.objetivo)):''}`;
- const main=[reportSection('PROCEDIMIENTOS REALIZADOS',reportText(d.procedimientos)),d.resultados?reportSection('RESULTADOS',reportText(d.resultados)):''];
- if((x.mediciones||[]).length)main.push(reportSection('MEDICIONES TÉCNICAS',table(x.mediciones.map(m=>[m.name,m.value,m.unit]),['Magnitud','Valor','Unidad'])));
- if((t?.preguntas||[]).length)main.push(reportSection('LISTA DE VERIFICACIÓN',table(t.preguntas.map(q=>[q.text,x.respuestas?.[q.id]||'Sin responder']),['Verificación','Respuesta'])));
- if(obs.length)main.push(reportSection('OBSERVACIONES Y ACCIONES CORRECTIVAS',obs.map(o=>`<p><b>${safe(o.categoria||'Observación')}:</b> ${reportText(o.detalle)}</p><p><b>Solución:</b> ${reportText(o.solucion||'Pendiente')}</p>`).join('')));
- const tail=reportSection('CONCLUSIONES',reportText(d.conclusiones))+reportSection('RECOMENDACIONES',reportText(d.recomendaciones));
- // Separate physical pages; the report preview and print share exactly the same page structure.
- const sheets=[cover,main.join(''),tail];
- for(let i=0;i<pics.length;i+=4){sheets.splice(sheets.length-1,0,`<h3>REPORTE FOTOGRÁFICO</h3><div class="doc-photos">${pics.slice(i,i+4).map(p=>`<figure><img src="${p.data}" alt="Evidencia del servicio"><figcaption>${reportText(p.nota||'Evidencia fotográfica')} <small>(${safe(String(p.observacionId||'').startsWith('solucion:')?'Solución':p.observacionId?'Observación':'Registro técnico')})</small></figcaption></figure>`).join('')}</div>`)}
- return sheets.map((body,i)=>`<article class="doc-page"><div class="doc-content">${body}</div><div class="doc-page-number">${i+1} / ${sheets.length}</div></article>`).join('');
+ const splitText=(value,limit=2100)=>{
+  const text=String(value||'').trim();if(!text)return [''];
+  const out=[];let rest=text;
+  while(rest.length>limit){let cut=rest.lastIndexOf(' ',limit);if(cut<Math.floor(limit*.65))cut=limit;out.push(rest.slice(0,cut).trim());rest=rest.slice(cut).trim()}
+  if(rest)out.push(rest);return out;
+ };
+ const blocks=[];
+ const meta=`<h2>${reportText(d.numero)}</h2><div class="doc-meta"><div><b>Para:</b><span>${reportText(d.para)}</span></div><div><b>De:</b><span>${reportText(d.de)}</span></div><div><b>Asunto:</b><span>${reportText(d.asunto)}</span></div><div><b>Fecha:</b><span>${reportText(d.fecha)}</span></div></div>`;
+ blocks.push({html:meta+`<p>${reportText(d.saludo)}</p>`,height:205+Math.ceil(String(d.saludo||'').length/92)*21,cover:true});
+ const addText=(title,value)=>{
+  const parts=splitText(value);
+  parts.forEach((part,i)=>blocks.push({html:`<section class="doc-section"><h3>${safe(title)}${parts.length>1?' · '+(i+1)+'/'+parts.length:''}</h3><p>${reportText(part)}</p></section>`,height:68+Math.max(1,Math.ceil(part.length/92))*21}));
+ };
+ if(d.ubicacion)addText('UBICACIÓN',d.ubicacion);
+ if(d.objetivo)addText('OBJETIVO',d.objetivo);
+ if(d.procedimientos)addText('PROCEDIMIENTOS REALIZADOS',d.procedimientos);
+ if(d.resultados)addText('RESULTADOS',d.resultados);
+ if((x.mediciones||[]).length){
+  const rows=x.mediciones.map(m=>[m.name,m.value,m.unit]);
+  for(let i=0;i<rows.length;i+=12){const part=rows.slice(i,i+12);blocks.push({html:`<section class="doc-section"><h3>MEDICIONES TÉCNICAS${rows.length>12?' · '+(Math.floor(i/12)+1):''}</h3>${table(part,['Magnitud','Valor','Unidad'])}</section>`,height:90+part.length*34})}
+ }
+ if((t?.preguntas||[]).length){
+  const rows=t.preguntas.map(q=>[q.text,x.respuestas?.[q.id]||'Sin responder']);
+  for(let i=0;i<rows.length;i+=10){const part=rows.slice(i,i+10);blocks.push({html:`<section class="doc-section"><h3>LISTA DE VERIFICACIÓN${rows.length>10?' · '+(Math.floor(i/10)+1):''}</h3>${table(part,['Verificación','Respuesta'])}</section>`,height:90+part.length*38})}
+ }
+ obs.forEach((o,i)=>{
+  addText('OBSERVACIÓN '+(i+1)+' · '+(o.categoria||'Situación detectada'),o.detalle||'');
+  if(o.solucion)addText('SOLUCIÓN · '+(o.codigo||''),o.solucion);
+  else if(o.estado==='Abierta')blocks.push({html:`<section class="doc-section"><h3>ESTADO DE LA OBSERVACIÓN</h3><p>Pendiente de solución.</p></section>`,height:90});
+ });
+ addText('CONCLUSIONES',d.conclusiones);
+ addText('RECOMENDACIONES',d.recomendaciones);
+ for(let i=0;i<pics.length;i+=4){
+  const part=pics.slice(i,i+4);
+  blocks.push({html:`<section class="doc-section"><h3>REPORTE FOTOGRÁFICO${pics.length>4?' · '+(Math.floor(i/4)+1):''}</h3><div class="doc-photos">${part.map(p=>`<figure><img src="${p.data}" alt="Evidencia del servicio"><figcaption>${reportText(p.nota||'Evidencia fotográfica')} <small>(${safe(String(p.observacionId||'').startsWith('solucion:')?'Solución':p.observacionId?'Observación':'Registro técnico')})</small></figcaption></figure>`).join('')}</div></section>`,height:110+Math.ceil(part.length/2)*285});
+ }
+ const pages=[];let current=[],used=0,maxHeight=735;
+ for(const block of blocks){
+  const h=Math.min(block.height,maxHeight);
+  if(current.length&&used+h>maxHeight){pages.push(current);current=[];used=0}
+  current.push(block.html);used+=h;
+ }
+ if(current.length)pages.push(current);
+ if(!pages.length)pages.push(['<p class="doc-empty">Sin información registrada.</p>']);
+ return pages.map((body,i)=>`<article class="doc-page"><div class="doc-content">${body.join('')}</div><div class="doc-page-number">${i+1} / ${pages.length}</div></article>`).join('');
 }
 function reportContent(r){return reportPages(r,reportData(r))}
 function reportHtml(r){const bg='data:image/png;base64,'+window.INDUSTEC_TEMPLATE_BASE64;const css=document.getElementById('doc-print-css')?.textContent||'';return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${safe(r.codigo)} · Informe técnico</title><style>${css.replaceAll('__TEMPLATE__',bg)}</style></head><body><main class="doc-pages">${reportPages(r,reportData(r))}</main></body></html>`}
