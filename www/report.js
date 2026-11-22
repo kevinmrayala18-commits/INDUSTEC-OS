@@ -26,14 +26,88 @@ function r62Preview(){
  if(!src||!target)return;
  target.innerHTML='';
  let body;
- function newPage(){const sheet=document.createElement('div');sheet.className='r62-sheet';body=document.createElement('div');body.className='r62-sheet-body';sheet.appendChild(body);target.appendChild(sheet)}
- newPage();
- for(const node of Array.from(src.children)){
-  if(node.classList?.contains('r62-manual-break')){newPage();continue}
-  const clone=node.cloneNode(true);clone.removeAttribute('contenteditable');body.appendChild(clone);
-  if(body.scrollHeight>body.clientHeight+2 && body.children.length>1){body.removeChild(clone);newPage();body.appendChild(clone)}
-  if(body.scrollHeight>body.clientHeight+2)clone.classList.add('r62-overflow');
+ const fits=()=>body.scrollHeight<=body.clientHeight+2;
+ function newPage(){
+  const sheet=document.createElement('div');sheet.className='r62-sheet';
+  body=document.createElement('div');body.className='r62-sheet-body';
+  sheet.appendChild(body);target.appendChild(sheet);
  }
+ function plainBlock(node){
+  const tag=/^(H1|H2|H3|P|BLOCKQUOTE|LI)$/.test(node.tagName)?node.tagName.toLowerCase():'p';
+  const text=(node.textContent||'').replace(/\\s+/g,' ').trim();
+  if(!text){const empty=node.cloneNode(false);body.appendChild(empty);if(!fits()){body.removeChild(empty);newPage();body.appendChild(empty)}return}
+  const words=text.split(' ');let current='',part=node.cloneNode(false);
+  part.removeAttribute('contenteditable');
+  for(const word of words){
+   const next=current?current+' '+word:word;
+   part.textContent=next;body.appendChild(part);
+   if(fits()){current=next;continue}
+   body.removeChild(part);
+   if(current){
+    part.textContent=current;body.appendChild(part);
+    newPage();part=node.cloneNode(false);part.removeAttribute('contenteditable');
+    part.textContent=word;body.appendChild(part);current=word;
+   }else{
+    newPage();part=node.cloneNode(false);part.removeAttribute('contenteditable');
+    part.textContent=word;body.appendChild(part);current=word;
+   }
+   if(!fits())part.classList.add('r62-overflow');
+  }
+ }
+ function tableBlock(node){
+  let whole=node.cloneNode(true);whole.removeAttribute('contenteditable');body.appendChild(whole);
+  if(fits())return;
+  body.removeChild(whole);
+  if(body.children.length)newPage();
+  whole=node.cloneNode(true);whole.removeAttribute('contenteditable');body.appendChild(whole);
+  if(fits())return;
+  body.removeChild(whole);
+  const rows=Array.from(node.rows||[]);
+  const header=rows[0]?.querySelector('th')?rows[0].cloneNode(true):null;
+  let table,tbody,dataRows=0;
+  function startTable(){
+   table=node.cloneNode(false);table.removeAttribute('contenteditable');
+   tbody=document.createElement('tbody');table.appendChild(tbody);body.appendChild(table);
+   if(header)tbody.appendChild(header.cloneNode(true));
+   dataRows=0;
+  }
+  startTable();
+  for(const row of rows.slice(header?1:0)){
+   const copy=row.cloneNode(true);tbody.appendChild(copy);
+   if(!fits()){
+    tbody.removeChild(copy);
+    if(dataRows>0){
+     newPage();startTable();tbody.appendChild(copy);
+    }else{
+     copy.querySelectorAll('td,th').forEach(cell=>{cell.style.fontSize='8pt';cell.style.padding='3px'});
+     tbody.appendChild(copy);
+    }
+   }
+   dataRows++;
+   if(!fits())copy.classList.add('r62-overflow');
+  }
+ }
+ function appendNode(node){
+  if(node.classList?.contains('r62-manual-break')){if(body.children.length)newPage();return}
+  const tag=node.tagName?.toUpperCase();
+  if(tag==='DIV'&&Array.from(node.children).some(x=>/^(P|H[1-3]|TABLE|FIGURE|IMG|UL|OL|DIV)$/.test(x.tagName))){
+   for(const child of Array.from(node.children))appendNode(child);
+   return;
+  }
+  if(tag==='TABLE'){tableBlock(node);return}
+  const clone=node.cloneNode(true);clone.removeAttribute('contenteditable');body.appendChild(clone);
+  if(fits())return;
+  body.removeChild(clone);
+  if(body.children.length)newPage();
+  if(/^(P|H1|H2|H3|BLOCKQUOTE|LI)$/.test(tag||'')&&!node.querySelector('img')){plainBlock(node);return}
+  body.appendChild(clone);
+  if(!fits()){
+   clone.querySelectorAll('img').forEach(img=>{img.style.maxHeight='150px';img.style.width='auto';img.style.maxWidth='100%'});
+   if(!fits())clone.classList.add('r62-overflow');
+  }
+ }
+ newPage();
+ for(const node of Array.from(src.children))appendNode(node);
  document.getElementById('r62-count').textContent=target.children.length+' pág.';
  r62Zoom(r62Scale);
 }
